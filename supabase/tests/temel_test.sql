@@ -68,9 +68,12 @@ select t.satir('RLS kapalı tablo yok', 0, $$
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity$$);
 select t.satir('anon hiçbir tabloya erişemez', 0, $$
   select 1 from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon', 'PUBLIC')$$);
-select t.satir('authenticated yalnızca iki yetki fonksiyonunu çağırabilir', 2, $$
+select t.satir('authenticated yalnızca izin verilen fonksiyonları çağırabilir', 0, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')$$);
+  where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')
+    and n.nspname || '.' || p.proname not in (
+      'private.is_active_user', 'private.has_permission', 'private.is_service_member',
+      'private.is_client_member', 'public.convert_offer')$$);
 select t.satir('anon hiçbir fonksiyonu çağıramaz', 0, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')$$);

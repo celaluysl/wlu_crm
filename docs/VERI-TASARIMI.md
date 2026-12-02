@@ -68,11 +68,11 @@ Proje katmanı yok. Ana kayıt, müşterinin aldığı hizmettir.
 | `client_types`, `client_sources` | Ayarlardan yönetilen listeler |
 | `client_contacts` | Müşterinin yetkilileri |
 | `services`, `service_categories` | Hizmet kataloğu |
-| `client_services` | Müşterinin aldığı hizmet: başlangıç, bitiş, dönem (aylık, tek seferlik, yıllık, özel), hesap türü (faturalı veya faturasız), sorumlu |
-| `client_service_prices` | Tarihli fiyat: tutar, para birimi, geçerlilik başlangıcı |
+| `client_services` | Müşterinin aldığı hizmet: başlangıç, bitiş, dönem (aylık, tek seferlik, yıllık, özel), sorumlu |
+| `client_service_prices` | Tarihli fiyat: tutar, para birimi, geçerlilik başlangıcı, hesap türü (faturalı veya faturasız), KDV oranı, tutarın KDV dahil olup olmadığı |
 | `client_service_members` | Hizmette çalışan ekip |
 | `client_service_pauses` | Durdurma ve yeniden başlatma aralıkları |
-| `hosting_details` | Hosting hizmetinin ek bilgisi: alan adı, sağlayıcı, yenileme tarihi, maliyet |
+| `hosting_details` | Hosting hizmetinin ek bilgisi: alan adı, sağlayıcı, yenileme tarihi |
 
 Kurallar:
 
@@ -80,6 +80,15 @@ Kurallar:
 - Fiyat ayrı tabloda durduğu için fiyatı görme izni ayrı verilebilir.
 - Hizmetin durumu (aktif, durduruldu, bitti) tarihlerden hesaplanır.
 - Durdurulan dönem için alacak üretilmez.
+
+Uygulama notları (`supabase/migrations/20261202224233_musteri_hizmet_satis.sql`):
+
+- **Hesap türü fiyat satırındadır, hizmet satırında değil.** Hizmeti gören ekip üyesi faturalı ve faturasız ayrımını görememelidir; bu yüzden hesap türü fiyatla birlikte, ayrı izin isteyen tabloda durur. Faturasız fiyat satırını ve işlem kaydını yalnızca `finance.uninvoiced` sahibi görür. Hesap türü değişince yeni tarihli fiyat satırı eklenir.
+- **Fiyat girmek için KDV ayarı seçilmiş olmalıdır.** Satır, girildiği andaki `prices_include_vat` ayarını kendi üzerine yazar; ayar sonradan değişse de eski satırların anlamı değişmez. Faturasız fiyatta KDV oranı sıfırdır.
+- **Hosting maliyeti `hosting_details` içinde durmaz;** Aşama 3'te tedarikçi tablolarından geçer.
+- **Ekip üyesi** müşteri listesini görmez; yalnızca ekibinde olduğu hizmeti, o hizmetin müşterisini ve yetkililerini görür.
+- Durdurma aralıkları çakışamaz. Hizmetin durumu `client_service_statuses`, bugünkü fiyatı `client_service_current_prices` görünümünden okunur.
+- Müşteri türleri, kaynakları ve hizmet kategorileri boş başlar; ayarlardan doldurulur.
 
 Bugünkü sistemden fark: hosting ayrı bir bölüm değil, yıllık dönemli bir hizmettir. Alacağı, tahsilatı ve tedarikçi maliyeti diğer hizmetlerle aynı tablolardan geçer; üç ayrı hosting tablosu kalkar.
 
@@ -100,6 +109,14 @@ Kurallar:
 
 - Kazanılan teklif tek işlemle müşteriye ve hizmetlere dönüşür; veri yeniden girilmez.
 - Gönderilmiş bir teklif sürümü değiştirilemez, yeni sürüm açılır.
+
+Uygulama notları:
+
+- Teklifin durumu (taslak, gönderildi, kazanıldı, kaybedildi) elle yazılmaz; `offer_statuses` görünümünde tarihlerden türetilir.
+- Teklif ve proforma numarası veritabanında verilir (ör. `TKL-2026-0001`); elle yazılamaz.
+- Çevirme işlemi `convert_offer` fonksiyonudur ve çağıranın kendi yetkisiyle çalışır. Hizmetler faturalı açılır; hesap türünü sonradan yalnızca ortak değiştirir. Katalogdaki bir hizmete bağlı olmayan teklif kalemi hizmete dönüşmez; sayısı sonuçta bildirilir.
+- Kesinleştirilen proforma ve kalemleri değişmez.
+- Lead'in kaynağı için müşteri kaynakları listesi (`client_sources`) kullanılır.
 
 ## 5. Para (Aşama 3 ve 4)
 
@@ -211,7 +228,11 @@ Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
 
 | Anahtar | Ne sağlar? | Başlangıçta kimde? |
 | --- | --- | --- |
+| `clients.view` | Bütün müşterileri ve hizmetleri görme | Ortak, yönetici, muhasebe, satış, operasyon |
+| `clients.manage` | Müşteri ve hizmet ekleme, düzenleme | Ortak, yönetici, satış |
+| `sales.view`, `sales.manage` | Lead, teklif, proforma | Ortak, yönetici, satış |
 | `prices.view` | Hizmet fiyatlarını görme | Ortak, yönetici, muhasebe, satış |
+| `prices.manage` | Hizmet fiyatı girme | Ortak, yönetici, satış |
 | `finance.view` | Faturalı para kayıtlarını görme | Ortak, yönetici, muhasebe |
 | `finance.manage` | Tahsilat, gider, ödeme girme | Ortak, muhasebe |
 | `finance.uninvoiced` | Faturasız kayıtları görme ve girme | Yalnızca ortak |
