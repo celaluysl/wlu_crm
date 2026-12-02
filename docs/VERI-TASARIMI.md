@@ -253,7 +253,7 @@ Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
 3. **Ortak maaşı gider sayılır**, kârdan önce düşülür (bölüm 5.5).
 4. **KDV (4 Aralık 2026'da verildi):**
    - Fiyatlar **KDV hariç** girilir (`prices_include_vat = false`).
-   - **Ay sonu hesabı KDV dahil tutarlarla yapılır.** Alacak, tahsilat ve kapanış toplamları KDV dahil tutarı esas alır; KDV'siz tutar ve KDV ayrıca saklanır ve raporda ayrı gösterilebilir.
+   - **Ay sonu hesabı baştan sona KDV dahil tutarlarla yapılır.** Alacak, tahsilat, gelir ve kâr KDV dahil hesaplanır. Devlete ödenen KDV ayrı bir gider olarak girilir ve kârdan o yolla düşer. KDV'siz tutar ve KDV yine de saklanır; raporda ayrı gösterilebilir.
    - **KDV oranı müşteriye göre değişebilir.** Oran müşteride bir kez yazılır (`clients.default_vat_rate`); o müşterinin yeni fiyat satırları oranı kendiliğinden alır. Müşteride oran yoksa hizmet kataloğundaki oran geçerlidir. Fiyat satırında açıkça verilen oran hepsinden önce gelir. Oran fiyat satırına yazıldığı için müşterinin oranı sonradan değişse de eski dönemler değişmez.
    - Tablolar `net_amount`, `vat_rate`, `vat_amount`, `gross_amount` sütunlarının dördünü de tutar. Faturasız kayıtlarda KDV oranı sıfırdır.
 5. **Muhasebeci faturasız kayıtları görmez** (yalnızca ortaklar). Muhasebeci eklendiğinde yeniden sorulacak.

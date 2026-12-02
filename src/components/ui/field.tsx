@@ -4,6 +4,7 @@ export function Field({
   label,
   hint,
   id,
+  name,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; id: string }) {
   return (
@@ -13,7 +14,7 @@ export function Field({
       </label>
       <input
         id={id}
-        name={id}
+        name={name ?? id}
         aria-describedby={hint ? `${id}-hint` : undefined}
         className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
         {...props}

@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 const NAV: { href: string; label: string; permission?: string }[] = [
   { href: "/", label: "Pano" },
   { href: "/ekip", label: "Ekip" },
+  { href: "/ayarlar", label: "Ayarlar", permission: "settings.manage" },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
