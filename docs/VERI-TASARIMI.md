@@ -1,6 +1,6 @@
 # Welistup CRM: Veri Tasarımı
 
-Durum: **tasarım kararları verildi** (3 Aralık 2026). Açık kalan tek konu KDV ayarının başlangıç değeri (bölüm 9).
+Durum: **tasarım kararları verildi** (4 Aralık 2026). Aşama 1 ve 2'nin tabloları kuruldu.
 
 Bu belge bütün bölümlerin tablolarını ve değişmez kurallarını tek yerde toplar. Amaç, şemanın parça parça büyümesini önlemek: ilk canlı sürümün bütün tabloları burada, tek başlangıç dosyasıyla kurulur.
 
@@ -64,7 +64,7 @@ Proje katmanı yok. Ana kayıt, müşterinin aldığı hizmettir.
 
 | Tablo | Ne tutar? |
 | --- | --- |
-| `clients` | Müşteri: ad, unvan, vergi bilgisi, tür, kaynak, sorumlu |
+| `clients` | Müşteri: ad, unvan, vergi bilgisi, tür, kaynak, sorumlu, müşteriye özel KDV oranı |
 | `client_types`, `client_sources` | Ayarlardan yönetilen listeler |
 | `client_contacts` | Müşterinin yetkilileri |
 | `services`, `service_categories` | Hizmet kataloğu |
@@ -251,7 +251,11 @@ Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
 1. **Hosting ayrı bölüm değil**, yıllık dönemli hizmettir (bölüm 3).
 2. **Hesap türü hizmette belirlenir**, alacak onu devralır. Tek bir alacak, hizmetin türü değişmeden diğer türe çevrilebilir. Koşullar: yalnızca ortak yapabilir (`receivables.convert_type`), alacağa tahsilat veya fatura bağlanmamış olmalıdır, çevirme işlem kaydına düşer.
 3. **Ortak maaşı gider sayılır**, kârdan önce düşülür (bölüm 5.5).
-4. **KDV: karar ertelendi, ayardan seçilecek.** Tablolar iki seçeneği de taşır: alacak ve fatura `net_amount`, `vat_rate`, `vat_amount`, `gross_amount` sütunlarının dördünü de tutar. Girilen fiyatın KDV dahil mi hariç mi olduğunu `app_settings` içindeki `prices_include_vat` ayarı belirler. Ayar değişince eski kayıtlar değişmez; yalnızca sonraki kayıtların nasıl hesaplanacağını belirler. Faturasız kayıtlarda KDV oranı sıfırdır.
+4. **KDV (4 Aralık 2026'da verildi):**
+   - Fiyatlar **KDV hariç** girilir (`prices_include_vat = false`).
+   - **Ay sonu hesabı KDV dahil tutarlarla yapılır.** Alacak, tahsilat ve kapanış toplamları KDV dahil tutarı esas alır; KDV'siz tutar ve KDV ayrıca saklanır ve raporda ayrı gösterilebilir.
+   - **KDV oranı müşteriye göre değişebilir.** Oran müşteride bir kez yazılır (`clients.default_vat_rate`); o müşterinin yeni fiyat satırları oranı kendiliğinden alır. Müşteride oran yoksa hizmet kataloğundaki oran geçerlidir. Fiyat satırında açıkça verilen oran hepsinden önce gelir. Oran fiyat satırına yazıldığı için müşterinin oranı sonradan değişse de eski dönemler değişmez.
+   - Tablolar `net_amount`, `vat_rate`, `vat_amount`, `gross_amount` sütunlarının dördünü de tutar. Faturasız kayıtlarda KDV oranı sıfırdır.
 5. **Muhasebeci faturasız kayıtları görmez** (yalnızca ortaklar). Muhasebeci eklendiğinde yeniden sorulacak.
 
-Açık kalan tek konu: `prices_include_vat` ayarının başlangıç değeri. İlk fiyat girilmeden önce seçilmesi gerekir.
+Açık kalan tasarım kararı yok.

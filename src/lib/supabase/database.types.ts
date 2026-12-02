@@ -304,7 +304,7 @@ export type Database = {
           id?: string
           updated_at?: string
           valid_from: string
-          vat_rate?: number
+          vat_rate: number
         }
         Update: {
           account_kind?: string
@@ -511,6 +511,7 @@ export type Database = {
           client_type_id: string | null
           created_at: string
           created_by: string | null
+          default_vat_rate: number | null
           email: string | null
           id: string
           legal_name: string | null
@@ -530,6 +531,7 @@ export type Database = {
           client_type_id?: string | null
           created_at?: string
           created_by?: string | null
+          default_vat_rate?: number | null
           email?: string | null
           id?: string
           legal_name?: string | null
@@ -548,6 +550,7 @@ export type Database = {
           client_type_id?: string | null
           created_at?: string
           created_by?: string | null
+          default_vat_rate?: number | null
           email?: string | null
           id?: string
           legal_name?: string | null

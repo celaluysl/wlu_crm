@@ -101,6 +101,28 @@ select t.reddedilmeli('aynı tarihe ikinci fiyat girilemez', $$
 select t.reddedilmeli('TL dışı para birimi şimdilik girilemez', $$
   insert into public.client_service_prices (client_service_id, valid_from, amount, currency, account_kind)
   values ('00000000-0000-0000-0000-00000000e001', current_date - 5, 900, 'USD', 'invoiced')$$);
+-- KDV oranı: müşterinin özel oranı, yoksa katalogdaki oran; açıkça verilen oran hepsinden önce gelir
+select t.satir('oran verilmeyen fiyat katalogdaki oranı alır', 2, $$
+  select 1 from public.client_service_prices where account_kind = 'invoiced' and vat_rate = 20$$);
+update public.clients set default_vat_rate = 10 where id = '00000000-0000-0000-0000-00000000d001';
+insert into public.client_service_prices (client_service_id, valid_from, amount, account_kind)
+values ('00000000-0000-0000-0000-00000000e001', current_date + 60, 1600, 'invoiced');
+select t.satir('özel oranlı müşterinin yeni fiyatı müşterinin oranını alır', 1, $$
+  select 1 from public.client_service_prices where amount = 1600 and vat_rate = 10$$);
+select t.satir('müşterinin oranı değişince eski fiyat satırları değişmez', 2, $$
+  select 1 from public.client_service_prices where account_kind = 'invoiced' and vat_rate = 20$$);
+insert into public.client_service_prices (client_service_id, valid_from, amount, account_kind, vat_rate)
+values ('00000000-0000-0000-0000-00000000e001', current_date + 90, 1700, 'invoiced', 1);
+select t.satir('açıkça verilen oran korunur', 1, $$
+  select 1 from public.client_service_prices where amount = 1700 and vat_rate = 1$$);
+insert into public.client_service_prices (client_service_id, valid_from, amount, account_kind)
+values ('00000000-0000-0000-0000-00000000e003', current_date - 90, 300, 'uninvoiced');
+select t.satir('faturasız fiyat oran verilmeden sıfır KDV ile girer', 1, $$
+  select 1 from public.client_service_prices where amount = 300 and vat_rate = 0$$);
+-- Deneme satırları sonraki sayımları bozmasın diye (sunucu olarak) kaldırılır.
+delete from public.client_service_prices where amount in (1600, 1700, 300);
+update public.clients set default_vat_rate = null where id = '00000000-0000-0000-0000-00000000d001';
+select t.reddedilmeli('KDV oranı 0-100 dışında olamaz', $$update public.clients set default_vat_rate = 120$$);
 select t.satir('geçerli fiyat bugünkü tarihe göre seçilir', 1, $$
   select 1 from public.client_service_current_prices
   where client_service_id = '00000000-0000-0000-0000-00000000e001' and amount = 1000$$);
@@ -169,7 +191,8 @@ reset role;
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000b2"}', true);
 set local role authenticated;
 select t.satir('yönetici faturalı fiyat kayıtlarını işlem kaydında görür', 2, $$
-  select 1 from public.activity_logs where table_name = 'client_service_prices'$$);
+  select 1 from public.activity_logs where table_name = 'client_service_prices' and action = 'insert'
+    and (new_data ->> 'amount')::numeric in (1000, 1500, 700)$$);
 select t.satir('yönetici faturasız fiyatı göremez', 2, 'select 1 from public.client_service_prices');
 select t.reddedilmeli('yönetici faturasız fiyat giremez', $$
   insert into public.client_service_prices (client_service_id, valid_from, amount, account_kind, vat_rate)
@@ -184,7 +207,8 @@ select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000
 set local role authenticated;
 select t.satir('ortak faturasız fiyatı da görür', 3, 'select 1 from public.client_service_prices');
 select t.satir('ortak faturasız fiyatın işlem kaydını da görür', 3, $$
-  select 1 from public.activity_logs where table_name = 'client_service_prices'$$);
+  select 1 from public.activity_logs where table_name = 'client_service_prices' and action = 'insert'
+    and (new_data ->> 'amount')::numeric in (1000, 1500, 700)$$);
 select t.satir('ortak faturasız fiyat girer', 1, $$
   insert into public.client_service_prices (client_service_id, valid_from, amount, account_kind, vat_rate)
   values ('00000000-0000-0000-0000-00000000e002', current_date + 10, 800, 'uninvoiced', 0)$$);
