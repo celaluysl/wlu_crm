@@ -1,0 +1,72 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { NavLink } from "@/components/layout/nav-link";
+import { Button } from "@/components/ui/button";
+import { signOut } from "@/features/auth/actions";
+import { getCurrentUser } from "@/lib/auth/current-user";
+
+// Menü. İzin isteyen bölümler eklendikçe `permission` alanı doldurulur.
+const NAV: { href: string; label: string; permission?: string }[] = [
+  { href: "/", label: "Pano" },
+  { href: "/ekip", label: "Ekip" },
+];
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  // Oturum istek anında okunur; bu yüzden kabuğun tamamı Suspense sınırının arkasındadır.
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-slate-500">Yükleniyor…</div>}>
+      <AppShell>{children}</AppShell>
+    </Suspense>
+  );
+}
+
+async function AppShell({ children }: { children: React.ReactNode }) {
+  const result = await getCurrentUser();
+  if (result.status === "signed-out") redirect("/giris");
+  if (result.status === "closed") return <ClosedAccount />;
+  const { user } = result;
+  const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission));
+
+  return (
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <aside className="flex shrink-0 flex-col border-b border-slate-200 bg-slate-50 md:w-56 md:border-r md:border-b-0">
+        <p className="px-4 pt-4 pb-2 text-sm font-semibold tracking-tight text-slate-900 md:pb-4">Welistup CRM</p>
+        <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
+          {items.map((item) => (
+            <NavLink key={item.href} href={item.href}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-slate-900">{user.fullName || user.email}</p>
+            <p className="truncate text-xs text-slate-500">{user.roles.map((r) => r.name).join(", ") || "Rol yok"}</p>
+          </div>
+          <form action={signOut}>
+            <Button type="submit" variant="ghost" size="sm">
+              Çıkış
+            </Button>
+          </form>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
+    </div>
+  );
+}
+
+function ClosedAccount() {
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
+      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        <h1 className="text-base font-semibold text-slate-900">Hesabınız kapalı</h1>
+        <p className="mt-2 mb-5 text-sm text-slate-600">Erişim için bir ortakla ya da yöneticiyle görüşün.</p>
+        <form action={signOut}>
+          <Button type="submit" variant="secondary">
+            Çıkış yap
+          </Button>
+        </form>
+      </div>
+    </main>
+  );
+}

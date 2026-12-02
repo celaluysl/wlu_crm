@@ -1,0 +1,236 @@
+# Welistup CRM: Veri Tasarımı
+
+Durum: **tasarım kararları verildi** (3 Aralık 2026). Açık kalan tek konu KDV ayarının başlangıç değeri (bölüm 9).
+
+Bu belge bütün bölümlerin tablolarını ve değişmez kurallarını tek yerde toplar. Amaç, şemanın parça parça büyümesini önlemek: ilk canlı sürümün bütün tabloları burada, tek başlangıç dosyasıyla kurulur.
+
+Kaynaklar: bugünkü Welistup sistemi (58 tablo) ve Mobitek CRM (yaklaşık 150 tablo). İkisinden de kod alınmadı; kurallar alındı.
+
+## 1. Genel kurallar
+
+Her tablo için geçerlidir.
+
+| Kural | Açıklama |
+| --- | --- |
+| Kimlik | Her tabloda `id uuid`, `created_at`, `updated_at`, `created_by` |
+| Silme yok | Kayıt silinmez, `archived_at` ile arşivlenir. Para kayıtları arşivlenmez, ters kayıtla düzeltilir |
+| Para | `numeric(14,2)` tutar ve yanında `currency` sütunu. Ondalıklı sayı (float) hiçbir yerde yok |
+| Para birimi | Şimdilik yalnızca `TRY`. Sütun baştan var; döviz eklenince tablo değişmez |
+| Farklı para birimleri | Asla aynı toplamda toplanmaz; her rapor para birimi başına ayrı satır verir |
+| Listeler | Tür, kaynak, kategori gibi seçenekler kodda değil tabloda durur ve ayarlardan yönetilir |
+| Durum alanları | Elle yazılan durum yok; hesaplanabilen her durum (ödendi, gecikti) kayıtlardan türetilir |
+| Yetki | Her tabloda veritabanı kuralı (RLS) açık. Kural rol adına değil izin anahtarına bakar |
+| Okuma izni silme izni vermez | Her işlem (okuma, ekleme, değiştirme) için ayrı kural yazılır |
+| Fonksiyonlar | Her veritabanı fonksiyonunun kimin çağırabileceği açıkça verilir; varsayılan herkese kapalıdır |
+| Sistem kayıtları | Kasa veya rol adıyla aranmaz; değişmeyen bir `key` sütunuyla bulunur |
+| İşlem kaydı | Her ekleme ve değişiklik `activity_logs` tablosuna düşer |
+
+## 2. Temel (Aşama 1)
+
+| Tablo | Ne tutar? |
+| --- | --- |
+| `profiles` | Kullanıcı: ad, e-posta, telefon, aktif mi |
+| `roles` | Rol: `key`, ad |
+| `permissions` | İzin anahtarı: `key`, bölüm, açıklama |
+| `role_permissions` | Rolün izinleri |
+| `profile_roles` | Kişinin rolleri; bir kişide birden fazla rol olabilir |
+| `partners` | Ortak: hangi kullanıcı, aktif mi |
+| `activity_logs` | Kim, ne zaman, hangi kayıtta, ne yaptı |
+| `files`, `file_categories` | Dosya ve hangi kayda bağlı olduğu |
+| `notifications` | Kişiye giden bildirim, okundu mu |
+| `app_settings` | Şirket bilgisi, belge numara düzeni, genel ayarlar |
+| `document_counters` | Teklif, proforma numara sayaçları |
+| `cron_runs` | Her otomatik işin her çalışması: başladı, bitti, hata |
+
+Kurallar:
+
+- Kullanıcı yalnızca davetle oluşur; açık kayıt kapalıdır.
+- Kimse kendi rolünü değiştiremez.
+- Rol verme ve şifre sıfırlama ayrı izinlerdir; ekip yönetme izni bunları içermez.
+- Başlangıç rolleri: ortak, yönetici, muhasebe, satış, operasyon, ekip üyesi.
+
+Uygulama notları (`supabase/migrations/20261202221331_temel.sql`):
+
+- `activity_logs` ve `cron_runs` genel kuraldaki `created_by` sütununu taşımaz. İşlem kaydında yapan kişi `actor_id` sütunundadır; otomatik işleri sunucu yazar.
+- Bildirimler, belge sayaçları ve otomatik iş kayıtları işlem kaydına düşmez.
+- Rol ve izin eşleştirmeleri (`role_permissions`, `profile_roles`) arşivlenmez, silinir; silme işlem kaydına düşer.
+- `activity_logs` ve `files` satırı bir izin anahtarı taşıyabilir (`required_permission`); doluysa satırı yalnızca o izne sahip olanlar görür. Faturasız kayıtların işlem kaydı ve dosyaları böyle gizlenecek.
+- Dosyanın kendisi için Storage kovası ve indirme kuralı henüz kurulmadı; dosya yükleme ekranıyla birlikte gelecek.
+- Bu aşamanın izin anahtarları: `team.manage`, `roles.manage`, `users.reset_password`, `partners.manage`, `settings.manage`, `activity.view`, `system.view`, `files.view`, `files.manage`.
+
+## 3. Müşteri ve hizmet (Aşama 2)
+
+Proje katmanı yok. Ana kayıt, müşterinin aldığı hizmettir.
+
+| Tablo | Ne tutar? |
+| --- | --- |
+| `clients` | Müşteri: ad, unvan, vergi bilgisi, tür, kaynak, sorumlu |
+| `client_types`, `client_sources` | Ayarlardan yönetilen listeler |
+| `client_contacts` | Müşterinin yetkilileri |
+| `services`, `service_categories` | Hizmet kataloğu |
+| `client_services` | Müşterinin aldığı hizmet: başlangıç, bitiş, dönem (aylık, tek seferlik, yıllık, özel), hesap türü (faturalı veya faturasız), sorumlu |
+| `client_service_prices` | Tarihli fiyat: tutar, para birimi, geçerlilik başlangıcı |
+| `client_service_members` | Hizmette çalışan ekip |
+| `client_service_pauses` | Durdurma ve yeniden başlatma aralıkları |
+| `hosting_details` | Hosting hizmetinin ek bilgisi: alan adı, sağlayıcı, yenileme tarihi, maliyet |
+
+Kurallar:
+
+- Fiyat değişince eski satır değişmez, yeni tarihli satır eklenir.
+- Fiyat ayrı tabloda durduğu için fiyatı görme izni ayrı verilebilir.
+- Hizmetin durumu (aktif, durduruldu, bitti) tarihlerden hesaplanır.
+- Durdurulan dönem için alacak üretilmez.
+
+Bugünkü sistemden fark: hosting ayrı bir bölüm değil, yıllık dönemli bir hizmettir. Alacağı, tahsilatı ve tedarikçi maliyeti diğer hizmetlerle aynı tablolardan geçer; üç ayrı hosting tablosu kalkar.
+
+## 4. Satış (Aşama 2)
+
+| Tablo | Ne tutar? |
+| --- | --- |
+| `leads` | Potansiyel müşteri: iletişim, kaynak, aşama, sorumlu |
+| `lead_stages` | Ayarlardan yönetilen aşamalar |
+| `lead_activities` | Arama, toplantı, not |
+| `lead_services` | İlgilendiği hizmetler |
+| `offers` | Teklif: numara, lead veya müşteri, durum |
+| `offer_revisions` | Teklifin her sürümü; gönderilen sürüm değişmez |
+| `offer_revision_items` | Kalemler: hizmet, tutar, dönem |
+| `proformas`, `proforma_items` | Proforma; müşterisi olmayan kişiye de kesilebilir |
+
+Kurallar:
+
+- Kazanılan teklif tek işlemle müşteriye ve hizmetlere dönüşür; veri yeniden girilmez.
+- Gönderilmiş bir teklif sürümü değiştirilemez, yeni sürüm açılır.
+
+## 5. Para (Aşama 3 ve 4)
+
+### 5.1. Temel fikir: kasa defteri
+
+Bugünkü sistemde bakiyeler birkaç tablodan ve bir geçiş tarihinden hesaplanıyor. Yeni sistemde tek kaynak vardır: **kasa defteri**.
+
+- Bir kasaya giren ve çıkan her kuruş `ledger_entries` tablosunda bir satırdır.
+- Kasa bakiyesi bu satırların toplamıdır; başka yerde bakiye tutulmaz.
+- Satır değiştirilmez ve silinmez. Hata, ters satırla düzeltilir.
+- Tahsilat, gider, maaş, tedarikçi ödemesi, transfer ve kâr dağıtımı kendi tablosuna yazılır ve aynı işlemde deftere satır düşer.
+
+### 5.2. İki hesap: faturalı ve faturasız
+
+- Her kasa bir hesap türüne aittir: `invoiced` (faturalı) veya `uninvoiced` (faturasız).
+- Her hizmet, alacak, gider ve ödeme de bir hesap türü taşır.
+- Para yalnızca kendi türündeki kasaya girer. Faturalı bir alacağın tahsilatı faturasız kasaya yazılamaz.
+- Türler arası para geçişi yalnızca açık bir transfer kaydıyla olur ve ortak izni ister.
+- Faturasız kayıtları yalnızca ortaklar görür. Bu kural veritabanında uygulanır; ekranda gizlemek yeterli sayılmaz.
+- Her rapor iki türü ayrı gösterir. Birleşik toplamı yalnızca ortaklar görür.
+
+### 5.3. Tablolar
+
+| Tablo | Ne tutar? |
+| --- | --- |
+| `accounts` | Kasa: `key`, ad, tür (banka, nakit, kart), hesap türü, para birimi, aktif mi |
+| `ledger_entries` | Defter satırı: kasa, tarih, tutar (artı giriş, eksi çıkış), tür, kaynak kayıt, hangi satırın tersi olduğu |
+| `transfers` | Kasalar arası transfer; deftere iki satır düşer |
+| `receivables` | Alacak: hizmet, dönem, vade, hesap türü, KDV'siz tutar, KDV oranı, KDV, toplam |
+| `invoices` | Fatura: numara, tarih, KDV'siz tutar, KDV oranı, KDV, toplam |
+| `invoice_receivables` | Faturanın karşıladığı alacaklar |
+| `payments` | Tahsilat: müşteri, kasa, tarih, tutar |
+| `payment_allocations` | Tahsilatın hangi alacağa ne kadar sayıldığı |
+| `collection_activities` | Tahsilat takibi: arama, söz, not |
+| `expenses`, `expense_categories` | Gider |
+| `recurring_expense_templates` | Tekrarlayan gider |
+| `other_incomes` | Hizmet dışı gelir |
+| `vendors` | Tedarikçi |
+| `vendor_assignments` | Hangi hizmette hangi tedarikçi, hangi tutarla |
+| `vendor_accruals` | Tedarikçinin dönemlik hakedişi |
+| `vendor_payments`, `vendor_payment_allocations` | Tedarikçi ödemesi ve hangi hakedişe sayıldığı |
+| `salary_configs` | Kişinin tarihli maaşı |
+| `payroll_entries` | Dönemlik maaş borcu |
+| `payroll_payments` | Maaş ödemesi |
+| `partner_shares` | Ortağın tarihli kâr payı yüzdesi |
+| `periods` | Ay: açık veya kapalı |
+| `period_closes` | Her kapanış çalışması: kim, ne zaman, hesaplanan tutarlar, geçerli mi |
+| `profit_distributions` | Kapanışta her ortağa, hesap türü başına düşen pay |
+
+### 5.4. Değişmez kurallar
+
+Veritabanında uygulanır; uygulama koduna bırakılmaz.
+
+1. Bir hizmet için aynı döneme iki alacak üretilemez.
+2. Bir alacağa sayılan tahsilatların toplamı alacağı aşamaz.
+3. Bir tahsilatın dağıtılan kısmı tahsilat tutarını aşamaz. Dağıtılmayan kısım müşterinin alacak bakiyesidir; ayrı tabloda tutulmaz, hesaplanır.
+4. Alacağın durumu (bekliyor, kısmi, ödendi, gecikti) hesaplanır, elle yazılmaz.
+5. Kapalı bir aya tarihli hiçbir defter satırı eklenemez. İstisna yok; bütün ödeme işlemleri aynı kontrolden geçer.
+6. Defter satırı değiştirilemez ve silinemez.
+7. Kasa ile satırın para birimi ve hesap türü aynı olmalıdır.
+8. Ortak paylarının toplamı her tarihte tam 100 olmalıdır. Sistem payları kendiliğinden düzeltmez; toplam tutmuyorsa kayıt reddedilir.
+
+### 5.5. Ay kapanışı
+
+Kapanış tek bir veritabanı işlemidir ve dört adımdan oluşur:
+
+1. **Kontrol:** Dönemin alacakları üretilmiş mi, maaşlar girilmiş mi, tedarikçi hakedişleri tamam mı. Eksik varsa kapanış başlamaz.
+2. **Önizleme:** Gelir, gider, maaş, kâr ve ortak payları hesap türü başına hesaplanır ve gösterilir. Hiçbir şey yazılmaz.
+3. **Kapatma:** Sonuç `period_closes` tablosuna yazılır, kâr dağıtımı kaydedilir, ay kilitlenir.
+4. **Kilit:** Ay kapalıyken o aya hiçbir para kaydı girilemez.
+
+Yeniden açma:
+
+- Ayrı bir izindir ve yalnızca ortaklarda bulunur.
+- Kapanışın deftere yazdığı her satır ters satırla geri alınır. Bugünkü sistemde yeniden açma yalnızca durumu değiştiriyor, transferleri geri almıyor; bu hata buradan kaynaklanıyordu.
+- Eski kapanış kaydı silinmez, geçersiz işaretlenir. Tekrar kapatınca yeni kayıt oluşur.
+
+Ortaklar için:
+
+- Üç ortak var; kâr payları eşit, maaşları farklı.
+- Ortağın maaşı diğer maaşlar gibi giderdir ve kârdan önce düşülür.
+- Kâr payı kapanışta hesaplanır; ortağa ödenmesi ayrı bir defter kaydıdır.
+
+## 6. Operasyon (Aşama 5)
+
+| Tablo | Ne tutar? |
+| --- | --- |
+| `tasks` | Görev: başlık, hizmet veya müşteri, durum, öncelik, bitiş tarihi |
+| `task_assignees` | Görevliler |
+| `task_comments` | Yorumlar |
+| `task_checklist_items` | Kontrol listesi |
+| `labels`, `task_labels` | Etiketler |
+| `recurring_task_templates` | Tekrarlayan görev şablonu ve görevlileri |
+| `reports` | Müşteri raporu takibi: hizmet, dönem, durum, gönderim tarihi |
+| `time_entries` | Çalışılan süre |
+
+Kurallar:
+
+- Tekrarlayan görev aynı dönem için bir kez üretilir.
+- Ekip üyesi yalnızca atandığı hizmetlerin görevlerini ve raporlarını görür.
+
+## 7. İlk sürümde olmayan tablolar
+
+SEO (kelime, Google verileri, backlink, içerik), müşteri girişi, lead havuzu, site analizi, teslimat ve kontenjan, toplantı, sohbet. Bunlar ilk canlı sürümden sonra kendi tasarım belgesiyle eklenir. Şimdiki tablolar bunlara engel olmayacak şekilde kuruldu: hepsi `client_services` kaydına bağlanır.
+
+## 8. İzin anahtarları
+
+Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
+
+| Anahtar | Ne sağlar? | Başlangıçta kimde? |
+| --- | --- | --- |
+| `prices.view` | Hizmet fiyatlarını görme | Ortak, yönetici, muhasebe, satış |
+| `finance.view` | Faturalı para kayıtlarını görme | Ortak, yönetici, muhasebe |
+| `finance.manage` | Tahsilat, gider, ödeme girme | Ortak, muhasebe |
+| `finance.uninvoiced` | Faturasız kayıtları görme ve girme | Yalnızca ortak |
+| `receivables.convert_type` | Tek bir alacağı diğer hesap türüne çevirme | Ortak |
+| `accounts.manage` | Kasa açma, transfer | Ortak |
+| `payroll.view`, `payroll.manage` | Maaşlar | Ortak |
+| `period.close` | Ay kapatma | Ortak |
+| `period.reopen` | Ay yeniden açma | Ortak |
+| `team.manage` | Davet, kişi bilgisi | Ortak, yönetici |
+| `roles.manage` | Rol ve izin verme | Ortak |
+
+## 9. Verilen tasarım kararları
+
+3 Aralık 2026'da verildi.
+
+1. **Hosting ayrı bölüm değil**, yıllık dönemli hizmettir (bölüm 3).
+2. **Hesap türü hizmette belirlenir**, alacak onu devralır. Tek bir alacak, hizmetin türü değişmeden diğer türe çevrilebilir. Koşullar: yalnızca ortak yapabilir (`receivables.convert_type`), alacağa tahsilat veya fatura bağlanmamış olmalıdır, çevirme işlem kaydına düşer.
+3. **Ortak maaşı gider sayılır**, kârdan önce düşülür (bölüm 5.5).
+4. **KDV: karar ertelendi, ayardan seçilecek.** Tablolar iki seçeneği de taşır: alacak ve fatura `net_amount`, `vat_rate`, `vat_amount`, `gross_amount` sütunlarının dördünü de tutar. Girilen fiyatın KDV dahil mi hariç mi olduğunu `app_settings` içindeki `prices_include_vat` ayarı belirler. Ayar değişince eski kayıtlar değişmez; yalnızca sonraki kayıtların nasıl hesaplanacağını belirler. Faturasız kayıtlarda KDV oranı sıfırdır.
+5. **Muhasebeci faturasız kayıtları görmez** (yalnızca ortaklar). Muhasebeci eklendiğinde yeniden sorulacak.
+
+Açık kalan tek konu: `prices_include_vat` ayarının başlangıç değeri. İlk fiyat girilmeden önce seçilmesi gerekir.
