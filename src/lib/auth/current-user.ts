@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 export type CurrentUser = {
@@ -20,6 +21,8 @@ type Result =
 // İstek başına bir kez okunur. İzinler buradan yalnızca ekranı biçimlendirmek için kullanılır;
 // asıl denetim veritabanı kurallarındadır.
 export const getCurrentUser = cache(async (): Promise<Result> => {
+  // Oturum doğrulaması saate bakar (anahtarın süresi); ön hazırlıkta değil, istek anında çalışmalıdır.
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
