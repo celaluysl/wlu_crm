@@ -258,11 +258,11 @@ Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
    - Tablolar `net_amount`, `vat_rate`, `vat_amount`, `gross_amount` sütunlarının dördünü de tutar. Faturasız kayıtlarda KDV oranı sıfırdır.
 5. **Muhasebeci faturasız kayıtları görmez** (yalnızca ortaklar). Muhasebeci eklendiğinde yeniden sorulacak.
 
-Açık kalan tasarım kararı yok.
+**Onay bekleyen karar:** Ay kapanışında kâr **tahakkuk esasıyla** hesaplanıyor (ayın alacakları gelir sayılır, tahsil edilmemiş olsa da). Bu karar kullanıcıya sorulmadan verildi; ayrıntısı bölüm 11'de. Nakit esası istenirse yalnızca hesap fonksiyonu (`private.period_totals`) değişir, tablolar aynı kalır.
 
 ## 10. Aşama 3 uygulama notları (4 Aralık 2026)
 
-Kuruldu: `accounts`, `periods`, `ledger_entries`, `transfers`, `receivables`, `invoices`, `invoice_receivables`, `payments`, `payment_allocations`, `collection_activities`, `expense_categories`, `expenses`, `other_incomes`. Tedarikçi, maaş ve tekrarlayan gider tabloları ile ay kapanışı sonraki adımdır.
+Kuruldu: `accounts`, `periods`, `ledger_entries`, `transfers`, `receivables`, `invoices`, `invoice_receivables`, `payments`, `payment_allocations`, `collection_activities`, `expense_categories`, `expenses`, `other_incomes`. Sonradan eklenenler: `vendors`, `vendor_assignments`, `vendor_accruals`, `vendor_payments`, `vendor_payment_allocations`, `salary_configs`, `payroll_entries`, `payroll_payments`, `recurring_expense_templates`.
 
 Kullanıcıya sorulmadan verilen kararlar. Yanlışsa değiştirilir; hiçbiri veri kaybettirmez.
 
@@ -275,3 +275,43 @@ Kullanıcıya sorulmadan verilen kararlar. Yanlışsa değiştirilir; hiçbiri v
 7. **Hesap türü çevirme.** Faturalı alacak faturasıza çevrilince KDV kalkar, KDV'siz tutar aynı kalır. Faturasızdan faturalıya çevrilince müşterinin özel oranı, yoksa hizmetin katalog oranı uygulanır.
 8. **Gider.** Kasadan çıkan tutarla (KDV dahil) girilir; içindeki KDV isteğe bağlı ayrı yazılır. Giderin müşteriye ya da hizmete bağlanması henüz yok.
 9. **Yönetici** para kayıtlarını görür ama giremez; **satış** rolü para kayıtlarını hiç görmez.
+10. **Tedarikçi.** Tedarikçiyle aylık iş tutarı sabittir; tutar değişince eski iş bitirilir, yenisi açılır. Hakediş ay başına bir kez üretilir, ayrıca elle de girilebilir. Ödeme tek bir hakedişe sayılır; hakedişi aşamaz. Ödeme sayılmış hakediş iptal edilemez.
+11. **Maaş.** Maaş tarihli satırdır; değişince yeni tarihli satır eklenir. Faturalı ve faturasız kısım ayrı satırdır. Aylık maaş borcu ay başına bir kez üretilir; prim ve avans "ek ödeme" olarak elle girilir. Maaşları, maaş ödemelerini ve bunların defter satırını yalnızca ortaklar görür (`payroll.view`); kasa bakiyesi yine de herkes için doğru hesaplanır.
+12. **Tekrarlayan gider.** Şablon gideri kendiliğinden girmez; gider sayfasında tek tıkla o aya yazılır. Aynı şablon aynı aya iki kez yazılamaz.
+
+## 11. Aşama 4 uygulama notları: ay kapanışı (4 Aralık 2026)
+
+Kuruldu: `partner_shares`, `period_closes`, `profit_distributions`, `profit_payouts`; fonksiyonlar `preview_period_close`, `close_period`, `reopen_period`, `set_partner_shares`.
+
+Kullanıcıya sorulmadan verilen kararlar:
+
+1. **Kâr tahakkuk esasıyla hesaplanır.** Gelir = ayın alacakları (KDV dahil, iptal edilenler hariç) + ay içindeki hizmet dışı gelir. Gider = ay içindeki giderler + ayın maaş borçları + ayın tedarikçi hakedişleri. Tahsil edilen tutar önizlemede yalnızca bilgi olarak gösterilir. Sonuç: tahsil edilemeyen bir alacak da kâr sayılır ve dağıtılır; tahsil edilemeyeceği anlaşılan alacak ay kapanmadan iptal edilmelidir. **Bu, ortakların cebine giren parayı belirlediği için onay bekliyor** (bölüm 9).
+2. **Hesap türü ayrı.** Faturalı ve faturasız kâr ayrı hesaplanır, ayrı dağıtılır ve kendi türündeki kasadan ödenir.
+3. **Kapanış deftere satır yazmaz.** Yalnızca sonucu ve payları kaydeder, ayı kilitler. Kâr payının ortağa ödenmesi ayrı bir kayıttır (`profit_payouts`) ve deftere o zaman düşer. Bu yüzden yeniden açmada geri alınacak defter satırı yoktur; ödenmiş kâr payı varsa ay açılmaz, önce ödeme iptal edilir.
+4. **Kontroller.** Ay bitmiş olmalı; dönem alacakları, tedarikçi hakedişleri ve maaş borçları üretilmiş olmalı; ortak payları tanımlı olmalı. Fiyatı olmayan aktif hizmet kapanışı engellemez, uyarı olarak gösterilir.
+5. **Kilit.** Kapalı ayın alacağı, maaş borcu ve hakedişi eklenemez, tutarı ya da türü değiştirilemez, iptal edilemez; vadesi ve açıklaması değişebilir. Kapalı aya tarihli gider, gelir, tahsilat ve ödeme de girilemez. Kapalı aydaki bir giderin sonradan iptali, ters satırın yazıldığı ayın hesabına girer.
+6. **Ortak payları.** Pay yalnızca ortak olarak kayıtlı kişiye verilir, seçilen aydan itibaren geçerlidir ve toplamı tam 100 olmalıdır. Kapalı ay ve öncesi için değiştirilemez. Pay satırı silinmez: aynı ay için yüzdeler güncellenebilir, ortak çıkarmak için sonraki bir aydan itibaren yeni paylar tanımlanır. Kuruş farkı payı en büyük ortağa yazılır; payların toplamı kâra tam eşittir.
+7. **Görünürlük.** Kapanışı, payları, kâr payı ödemelerini ve bunların defter satırını yalnızca ortaklar görür. Muhasebe ve yönetici yalnızca ayın kapalı olduğunu görür.
+8. **Zarar.** Zarar ayında pay eksi yazılır; eksi pay ödenmez ve sonraki aya kendiliğinden devretmez.
+
+## 12. Aşama 5 uygulama notları: operasyon (4 Aralık 2026)
+
+Kuruldu: `tasks`, `task_assignees`, `task_comments`, `task_checklist_items`, `labels`, `task_labels`, `recurring_task_templates`, `recurring_task_template_assignees`, `reports`, `time_entries`; fonksiyon `generate_recurring_tasks`.
+
+Kullanıcıya sorulmadan verilen kararlar:
+
+1. **İzinler.** `tasks.view` bütün görevleri, raporları ve süreleri görür; `tasks.manage` hepsini yönetir. Başlangıçta ortak, yönetici ve operasyon rollerinde.
+2. **Görevi kim görür.** İzinli kişi, görevi açan, görevli olan ve görevin bağlı olduğu hizmetin ekibindeki kişi. Bunlar görevin durumunu, kontrol listesini, görevlilerini ve etiketlerini de değiştirebilir. Yorum, görevi gören herkese açıktır ve sonradan değiştirilemez.
+3. **Görev açma.** Hizmet ekibi kendi hizmetine, herkes hiçbir müşteriye bağlı olmayan kişisel görev açabilir. Görevi başka bir hizmete taşımak yönetme izni ya da yeni hizmetin ekibinde olmayı ister.
+4. **Durumlar.** Yapılacak, sürüyor, kontrolde, bitti, iptal. Biten görev 14 gün sonra panodan düşer; görev silinmez, arşivlenir.
+5. **Tekrarlayan görev.** Şablon ayda bir görev üretir (ayın 1–28. günü). Üretim düğmeyle yapılır, aynı ay için ikinci kez üretmez. Zamanlanmış otomatik üretim henüz yok.
+6. **Rapor.** Bir hizmetin bir ay için tek rapor kaydı olur: bekliyor, hazırlanıyor, gönderildi. Hangi hizmetin rapor gerektirdiği sistemde işaretli değil; rapor kaydı elle açılır.
+7. **Süre.** Kişi yalnızca kendi süresini yazar ve görür; `tasks.view` izni olan hepsini görür. Süre kaydı silinmez, kaldırılınca arşivlenir.
+8. **Bildirim.** Bir kişiye görev verilince `notifications` tablosuna kayıt düşer. Bildirimleri gösteren ekran henüz yok.
+
+## 13. Henüz yapılmayanlar
+
+- Bildirim ekranı ve zamanlanmış işler (alacak, maaş, hakediş ve tekrarlayan görevlerin ay başında kendiliğinden üretilmesi).
+- Dosya yükleme (depolama alanı), müşteri sayfasında görev listesi, süre raporu.
+- Arif ve Abdurrahman'ın gerçek e-postaları; sızdırılmış şifre koruması (Supabase panosundan açılır).
+- Dalın `main` ile birleştirilmesi ve canlıya alma.

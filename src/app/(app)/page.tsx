@@ -1,25 +1,124 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { requireUser } from "@/lib/auth/current-user";
+import { Badge, Card, Empty } from "@/components/ui/card";
+import { KindTag } from "@/features/finance/month-nav";
+import { listAccounts, listReceivables } from "@/features/finance/queries";
+import { TASK_PRIORITY, TASK_STATUS } from "@/features/tasks/labels";
+import { listTasks } from "@/features/tasks/queries";
+import { can, requireUser } from "@/lib/auth/current-user";
+import { formatDate, formatMoney, today } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Pano" };
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  const seesMoney = can(user, "finance.view");
+  const seesUninvoiced = can(user, "finance.uninvoiced");
+  const day = today();
+  const [tasks, accounts, receivables] = await Promise.all([
+    listTasks(),
+    seesMoney ? listAccounts() : Promise.resolve([]),
+    seesMoney ? listReceivables(day.slice(0, 7)) : Promise.resolve([]),
+  ]);
+  const mine = tasks
+    .filter((t) => t.status !== "done" && (t.createdBy === user.id || t.assignees.some((a) => a.id === user.id)))
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  const overdueTasks = mine.filter((t) => t.dueDate !== null && t.dueDate < day).length;
+  const open = receivables.filter((r) => r.status !== "paid" && r.status !== "cancelled");
+  const overdue = open.filter((r) => r.status === "overdue");
+  const sum = (rows: typeof open) => rows.reduce((total, row) => total + row.remaining, 0);
+  const activeAccounts = accounts.filter((a) => a.is_active);
+
   return (
     <>
-      <PageHeader title={`Hoş geldin${user.fullName ? `, ${user.fullName}` : ""}`} />
-      <section className="max-w-xl rounded-lg border border-slate-200 p-4">
-        <h2 className="text-sm font-semibold text-slate-900">Hesabın</h2>
-        <dl className="mt-3 grid grid-cols-[6rem_1fr] gap-y-2 text-sm">
-          <dt className="text-slate-500">E-posta</dt>
-          <dd className="truncate">{user.email}</dd>
-          <dt className="text-slate-500">Roller</dt>
-          <dd>{user.roles.map((r) => r.name).join(", ") || "Rol yok"}</dd>
-          <dt className="text-slate-500">İzin sayısı</dt>
-          <dd>{user.permissions.length}</dd>
-        </dl>
-      </section>
+      <PageHeader title={`Hoş geldin${user.fullName ? `, ${user.fullName}` : ""}`} description={formatDate(day)} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card
+          title={`Açık görevlerim (${mine.length})${overdueTasks > 0 ? ` · ${overdueTasks} gecikmiş` : ""}`}
+          aside={
+            <Link href="/gorevler" className="text-xs text-slate-500 hover:text-slate-900">
+              Hepsi →
+            </Link>
+          }
+        >
+          {mine.length === 0 ? <Empty>Açık görevin yok.</Empty> : null}
+          <ul className="divide-y divide-slate-200 text-sm">
+            {mine.slice(0, 8).map((task) => (
+              <li key={task.id}>
+                <Link href={`/gorevler/${task.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 hover:bg-slate-50">
+                  <span>
+                    <span className="font-medium text-slate-900">{task.title}</span>
+                    {task.client ? <span className="block text-xs text-slate-500">{task.client}</span> : null}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-xs">
+                    {task.priority === "high" || task.priority === "urgent" ? (
+                      <Badge className={TASK_PRIORITY[task.priority].className}>{TASK_PRIORITY[task.priority].label}</Badge>
+                    ) : null}
+                    <Badge className={TASK_STATUS[task.status]?.className}>{TASK_STATUS[task.status]?.label}</Badge>
+                    {task.dueDate ? (
+                      <span className={task.dueDate < day ? "font-medium text-rose-700" : "text-slate-500"}>{formatDate(task.dueDate)}</span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        {seesMoney ? (
+          <>
+            <Card
+              title={`Açık alacaklar · ${formatMoney(sum(open))}`}
+              aside={
+                <Link href="/alacaklar" className="text-xs text-slate-500 hover:text-slate-900">
+                  Hepsi →
+                </Link>
+              }
+            >
+              <p className="mb-2 text-sm text-slate-700">
+                Vadesi geçmiş: <span className={overdue.length > 0 ? "font-semibold text-rose-700" : ""}>{formatMoney(sum(overdue))}</span> (
+                {overdue.length} kayıt)
+              </p>
+              {overdue.length === 0 ? <Empty>Vadesi geçmiş alacak yok.</Empty> : null}
+              <ul className="divide-y divide-slate-200 text-sm">
+                {overdue.slice(0, 6).map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-2 py-1.5">
+                    <span className="text-slate-800">
+                      {row.client}
+                      <KindTag kind={row.accountKind} show={seesUninvoiced} />
+                      <span className="ml-2 text-xs text-slate-500">vade {formatDate(row.dueDate)}</span>
+                    </span>
+                    <span className="tabular-nums">{formatMoney(row.remaining)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+
+            <Card
+              title={`Kasalar · ${formatMoney(activeAccounts.reduce((total, a) => total + a.balance, 0))}`}
+              aside={
+                <Link href="/kasa" className="text-xs text-slate-500 hover:text-slate-900">
+                  Kasa →
+                </Link>
+              }
+            >
+              {activeAccounts.length === 0 ? <Empty>Henüz kasa açılmamış.</Empty> : null}
+              <ul className="divide-y divide-slate-200 text-sm">
+                {activeAccounts.map((account) => (
+                  <li key={account.id} className="flex items-center justify-between gap-2 py-1.5">
+                    <span className="text-slate-800">
+                      {account.name}
+                      <KindTag kind={account.account_kind} show={seesUninvoiced} />
+                    </span>
+                    <span className="tabular-nums">{formatMoney(account.balance)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </>
+        ) : null}
+      </div>
     </>
   );
 }
