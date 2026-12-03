@@ -8,7 +8,7 @@ import type { TablesInsert } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
 const now = () => new Date().toISOString();
-const PAGES = ["/kasa", "/alacaklar", "/tahsilatlar", "/giderler"];
+const PAGES = ["/kasa", "/alacaklar", "/tahsilatlar", "/giderler", "/tedarikciler", "/maaslar"];
 function refresh() {
   for (const page of PAGES) revalidatePath(page);
 }
@@ -246,7 +246,7 @@ export async function voidRecord(_prev: ActionState, formData: FormData): Promis
   const id = uuidOrNull(formData, "id");
   const table = text(formData, "table");
   const reason = text(formData, "void_reason");
-  if (!id || !["payments", "expenses", "other_incomes", "transfers"].includes(table)) return { error: "Geçersiz istek." };
+  if (!id || !["payments", "expenses", "other_incomes", "transfers", "vendor_payments", "payroll_payments"].includes(table)) return { error: "Geçersiz istek." };
   if (!reason) return { error: "İptal nedeni yazın." };
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -281,8 +281,11 @@ export async function createExpense(_prev: ActionState, formData: FormData): Pro
     amount,
     vat_amount: vat,
     description,
+    recurring_template_id: uuidOrNull(formData, "recurring_template_id"),
   } as ExpenseInsert);
-  if (error) return { error: describeDbError(error, "Gider girilemedi.") };
+  if (error) {
+    return { error: error.code === "23505" ? "Bu şablonun gideri bu aya zaten girilmiş." : describeDbError(error, "Gider girilemedi.") };
+  }
   refresh();
 }
 
@@ -301,5 +304,256 @@ export async function createOtherIncome(_prev: ActionState, formData: FormData):
     .from("other_incomes")
     .insert({ account_id: accountId, income_date: date, amount, description } as IncomeInsert);
   if (error) return { error: describeDbError(error, "Gelir girilemedi.") };
+  refresh();
+}
+
+// --- Tekrarlayan gider -------------------------------------------------------
+
+export async function saveRecurringExpense(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const supabase = await createClient();
+  const id = uuidOrNull(formData, "id");
+  if (id && formData.get("intent") === "archive") {
+    const { data, error } = await supabase.from("recurring_expense_templates").update({ archived_at: now() }).eq("id", id).select("id");
+    if (error) return { error: describeDbError(error, "Şablon kaldırılamadı.") };
+    if (data.length === 0) return { error: NO_PERMISSION };
+    refresh();
+    return;
+  }
+  const description = text(formData, "description");
+  const accountId = uuidOrNull(formData, "account_id");
+  const amount = decimalOrNull(formData, "amount");
+  const vat = decimalOrNull(formData, "vat_amount") ?? 0;
+  const day = Number.parseInt(text(formData, "day_of_month") || "1", 10);
+  if (!description) return { error: "Açıklama gerekli." };
+  if (!accountId) return { error: "Kasa seçin." };
+  if (!amount) return { error: "Tutar geçersiz." };
+  if (vat > amount) return { error: "KDV, tutardan büyük olamaz." };
+  if (!(day >= 1 && day <= 28)) return { error: "Gün 1 ile 28 arasında olmalı." };
+  const { error } = await supabase.from("recurring_expense_templates").insert({
+    description,
+    account_id: accountId,
+    category_id: uuidOrNull(formData, "category_id"),
+    amount,
+    vat_amount: vat,
+    day_of_month: day,
+  } as TablesInsert<"recurring_expense_templates">);
+  if (error) return { error: describeDbError(error, "Şablon eklenemedi.") };
+  refresh();
+}
+
+// --- Tedarikçi ---------------------------------------------------------------
+
+export async function saveVendor(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const supabase = await createClient();
+  const id = uuidOrNull(formData, "id");
+  if (id && formData.get("intent") === "archive") {
+    const { data, error } = await supabase.from("vendors").update({ archived_at: now() }).eq("id", id).select("id");
+    if (error) return { error: describeDbError(error, "Tedarikçi arşivlenemedi.") };
+    if (data.length === 0) return { error: NO_PERMISSION };
+    refresh();
+    return;
+  }
+  const name = text(formData, "name");
+  if (!name) return { error: "Tedarikçi adı gerekli." };
+  const { error } = await supabase.from("vendors").insert({
+    name,
+    phone: textOrNull(formData, "phone"),
+    email: textOrNull(formData, "email"),
+    iban: textOrNull(formData, "iban"),
+  });
+  if (error) return { error: error.code === "23505" ? "Bu adla bir tedarikçi zaten var." : describeDbError(error, "Tedarikçi eklenemedi.") };
+  refresh();
+}
+
+export async function saveVendorAssignment(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const supabase = await createClient();
+  const id = uuidOrNull(formData, "id");
+  if (id) {
+    // Tutar değişmez; iş bitince bitiş tarihi yazılır, yeni tutar için yeni atama açılır.
+    const endDate = dateOrNull(formData, "end_date");
+    if (!endDate) return { error: "Bitiş tarihi gerekli." };
+    const { data, error } = await supabase.from("vendor_assignments").update({ end_date: endDate }).eq("id", id).select("id");
+    if (error) return { error: describeDbError(error, "Atama güncellenemedi.") };
+    if (data.length === 0) return { error: NO_PERMISSION };
+    refresh();
+    return;
+  }
+  const vendorId = uuidOrNull(formData, "vendor_id");
+  const startDate = dateOrNull(formData, "start_date");
+  const amount = decimalOrNull(formData, "amount");
+  if (!vendorId) return { error: "Geçersiz istek." };
+  if (!startDate) return { error: "Başlangıç tarihi gerekli." };
+  if (amount === null) return { error: "Tutar geçersiz." };
+  const { error } = await supabase.from("vendor_assignments").insert({
+    vendor_id: vendorId,
+    start_date: startDate,
+    amount,
+    account_kind: text(formData, "account_kind") === "uninvoiced" ? "uninvoiced" : "invoiced",
+    description: textOrNull(formData, "description"),
+  });
+  if (error) return { error: describeDbError(error, "Atama eklenemedi.") };
+  refresh();
+}
+
+export async function generateVendorAccruals(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const month = text(formData, "month");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Geçersiz ay." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("generate_vendor_accruals", { p_month: `${month}-01` });
+  if (error) return { error: describeDbError(error, "Hakedişler üretilemedi.") };
+  refresh();
+  return { success: `${(data as { created: number }).created} hakediş üretildi.` };
+}
+
+export async function createVendorAccrual(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const vendorId = uuidOrNull(formData, "vendor_id");
+  const amount = decimalOrNull(formData, "amount");
+  const month = text(formData, "month");
+  if (!vendorId) return { error: "Tedarikçi seçin." };
+  if (!amount) return { error: "Tutar geçersiz." };
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Geçersiz ay." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("vendor_accruals").insert({
+    vendor_id: vendorId,
+    period_month: `${month}-01`,
+    amount,
+    account_kind: text(formData, "account_kind") === "uninvoiced" ? "uninvoiced" : "invoiced",
+    description: textOrNull(formData, "description"),
+  });
+  if (error) return { error: describeDbError(error, "Hakediş girilemedi.") };
+  refresh();
+}
+
+// Hakedişi ya da maaş borcunu iptal eder.
+export async function cancelPayable(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  const table = text(formData, "table");
+  if (!id || !["vendor_accruals", "payroll_entries"].includes(table)) return { error: "Geçersiz istek." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(table as "vendor_accruals")
+    .update({ cancelled_at: now(), cancel_reason: textOrNull(formData, "cancel_reason") })
+    .eq("id", id)
+    .select("id");
+  if (error) return { error: describeDbError(error, "Kayıt iptal edilemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  refresh();
+}
+
+// Tedarikçiye ödeme: verilen hakedişe sayılır.
+export async function payVendorAccrual(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const accrualId = uuidOrNull(formData, "accrual_id");
+  const vendorId = uuidOrNull(formData, "vendor_id");
+  const accountId = uuidOrNull(formData, "account_id");
+  const date = dateOrNull(formData, "payment_date");
+  const amount = decimalOrNull(formData, "amount");
+  if (!accrualId || !vendorId) return { error: "Geçersiz istek." };
+  if (!accountId) return { error: "Kasa seçin." };
+  if (!date) return { error: "Tarih gerekli." };
+  if (!amount) return { error: "Tutar geçersiz." };
+  const supabase = await createClient();
+  const { data: payment, error } = await supabase
+    .from("vendor_payments")
+    .insert({ vendor_id: vendorId, account_id: accountId, payment_date: date, amount } as TablesInsert<"vendor_payments">)
+    .select("id")
+    .single();
+  if (error) return { error: describeDbError(error, "Ödeme girilemedi.") };
+  const { error: allocationError } = await supabase
+    .from("vendor_payment_allocations")
+    .insert({ vendor_payment_id: payment.id, vendor_accrual_id: accrualId, amount } as TablesInsert<"vendor_payment_allocations">);
+  if (allocationError) {
+    // Hakedişe sayılamayan ödeme kasada kalmasın diye geri alınır.
+    await supabase
+      .from("vendor_payments")
+      .update({ voided_at: now(), void_reason: "Hakedişe sayılamadı" })
+      .eq("id", payment.id);
+    refresh();
+    return { error: describeDbError(allocationError, "Ödeme hakedişe sayılamadı.") };
+  }
+  refresh();
+}
+
+// --- Maaş --------------------------------------------------------------------
+
+export async function saveSalary(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const supabase = await createClient();
+  const id = uuidOrNull(formData, "id");
+  if (id) {
+    const { data, error } = await supabase.from("salary_configs").update({ archived_at: now() }).eq("id", id).select("id");
+    if (error) return { error: describeDbError(error, "Maaş satırı kaldırılamadı.") };
+    if (data.length === 0) return { error: NO_PERMISSION };
+    refresh();
+    return;
+  }
+  const profileId = uuidOrNull(formData, "profile_id");
+  const validFrom = dateOrNull(formData, "valid_from");
+  const amount = decimalOrNull(formData, "amount");
+  if (!profileId) return { error: "Kişi seçin." };
+  if (!validFrom) return { error: "Geçerlilik tarihi gerekli." };
+  if (amount === null) return { error: "Tutar geçersiz." };
+  const { error } = await supabase.from("salary_configs").insert({
+    profile_id: profileId,
+    valid_from: validFrom,
+    amount,
+    account_kind: text(formData, "account_kind") === "uninvoiced" ? "uninvoiced" : "invoiced",
+  });
+  if (error) return { error: error.code === "23505" ? "Bu kişinin bu tarihte zaten bir maaş satırı var." : describeDbError(error, "Maaş girilemedi.") };
+  refresh();
+}
+
+export async function generatePayroll(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const month = text(formData, "month");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Geçersiz ay." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("generate_payroll", { p_month: `${month}-01` });
+  if (error) return { error: describeDbError(error, "Maaşlar üretilemedi.") };
+  refresh();
+  return { success: `${(data as { created: number }).created} maaş kaydı üretildi.` };
+}
+
+export async function createPayrollEntry(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const profileId = uuidOrNull(formData, "profile_id");
+  const amount = decimalOrNull(formData, "amount");
+  const month = text(formData, "month");
+  if (!profileId) return { error: "Kişi seçin." };
+  if (!amount) return { error: "Tutar geçersiz." };
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Geçersiz ay." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("payroll_entries").insert({
+    profile_id: profileId,
+    period_month: `${month}-01`,
+    amount,
+    account_kind: text(formData, "account_kind") === "uninvoiced" ? "uninvoiced" : "invoiced",
+    description: textOrNull(formData, "description") ?? "Ek ödeme",
+  });
+  if (error) return { error: describeDbError(error, "Kayıt girilemedi.") };
+  refresh();
+}
+
+export async function payPayroll(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const entryId = uuidOrNull(formData, "entry_id");
+  const accountId = uuidOrNull(formData, "account_id");
+  const date = dateOrNull(formData, "payment_date");
+  const amount = decimalOrNull(formData, "amount");
+  if (!entryId) return { error: "Geçersiz istek." };
+  if (!accountId) return { error: "Kasa seçin." };
+  if (!date) return { error: "Tarih gerekli." };
+  if (!amount) return { error: "Tutar geçersiz." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("payroll_payments")
+    .insert({ payroll_entry_id: entryId, account_id: accountId, payment_date: date, amount } as TablesInsert<"payroll_payments">);
+  if (error) return { error: describeDbError(error, "Maaş ödenemedi.") };
   refresh();
 }

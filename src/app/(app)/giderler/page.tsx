@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
+import { Button } from "@/components/ui/button";
 import { Card, Empty } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { createExpense, createOtherIncome } from "@/features/finance/actions";
+import { createExpense, createOtherIncome, saveRecurringExpense } from "@/features/finance/actions";
 import { monthParam } from "@/features/finance/labels";
 import { KindTag, MonthNav } from "@/features/finance/month-nav";
 import {
@@ -14,6 +15,7 @@ import {
   listExpenseCategories,
   listExpenses,
   listOtherIncomes,
+  listRecurringExpenses,
 } from "@/features/finance/queries";
 import { VoidForm } from "@/features/finance/void-form";
 import { can, requireUser } from "@/lib/auth/current-user";
@@ -34,12 +36,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const month = monthParam((await searchParams).ay, today());
   const canManage = can(user, "finance.manage");
   const seesUninvoiced = can(user, "finance.uninvoiced");
-  const [expenses, incomes, closed, accounts, categories] = await Promise.all([
+  const [expenses, incomes, closed, accounts, categories, recurring] = await Promise.all([
     listExpenses(month),
     listOtherIncomes(month),
     isMonthClosed(month),
     canManage ? listAccounts() : Promise.resolve([]),
     canManage ? listExpenseCategories() : Promise.resolve([]),
+    listRecurringExpenses(month),
   ]);
   const accountOptions = accounts
     .filter((a) => a.is_active)
@@ -93,6 +96,65 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <MonthNav path="/giderler" month={month} closed={closed} />
 
       <div className="flex flex-col gap-6">
+        {recurring.length > 0 || canManage ? (
+          <Card title="Tekrarlayan giderler">
+            <p className="mb-3 text-xs text-slate-500">
+              Her ay tekrarlayan giderler. Kendiliğinden girilmez; ödeme yapılınca tek tıkla bu aya yazılır.
+            </p>
+            {recurring.length === 0 ? <Empty>Şablon yok.</Empty> : null}
+            <ul className="divide-y divide-slate-200 text-sm">
+              {recurring.map((template) => (
+                <li key={template.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>
+                    <span className="font-medium text-slate-900">{template.description}</span>
+                    <KindTag kind={template.account_kind} show={seesUninvoiced} />
+                    <span className="block text-xs text-slate-500">
+                      Her ayın {template.day_of_month}. günü · {template.accounts?.name} · {formatMoney(template.amount)}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {template.posted ? (
+                      <span className="text-xs text-emerald-700">Bu ay girildi</span>
+                    ) : canManage && !closed ? (
+                      <ActionForm action={createExpense}>
+                        <input type="hidden" name="recurring_template_id" value={template.id} />
+                        <input type="hidden" name="account_id" value={template.account_id} />
+                        <input type="hidden" name="category_id" value={template.category_id ?? ""} />
+                        <input type="hidden" name="description" value={template.description} />
+                        <input type="hidden" name="amount" value={String(template.amount)} />
+                        <input type="hidden" name="vat_amount" value={String(template.vat_amount)} />
+                        <input type="hidden" name="expense_date" value={`${month}-${String(template.day_of_month).padStart(2, "0")}`} />
+                        <SubmitButton size="sm">Bu aya gir</SubmitButton>
+                      </ActionForm>
+                    ) : null}
+                    {canManage ? (
+                      <ActionForm action={saveRecurringExpense}>
+                        <input type="hidden" name="id" value={template.id} />
+                        <Button type="submit" name="intent" value="archive" variant="ghost" size="sm">
+                          Kaldır
+                        </Button>
+                      </ActionForm>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {canManage && accountOptions.length > 0 ? (
+              <ActionForm action={saveRecurringExpense} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3">
+                <Field id="r_description" name="description" label="Yeni şablon" required />
+                <SelectField id="r_category" name="category_id" label="Kategori" options={categories} placeholder="Kategorisiz" />
+                <SelectField id="r_account" name="account_id" label="Kasa" options={accountOptions} placeholder="Seçin" required />
+                <Field id="r_amount" name="amount" label="Tutar (KDV dahil)" inputMode="decimal" required />
+                <Field id="r_vat" name="vat_amount" label="İçindeki KDV" inputMode="decimal" />
+                <Field id="r_day" name="day_of_month" label="Ayın günü" inputMode="numeric" defaultValue={1} />
+                <SubmitButton size="sm" className="mb-1">
+                  Ekle
+                </SubmitButton>
+              </ActionForm>
+            ) : null}
+          </Card>
+        ) : null}
+
         <Card title={`Giderler · ${formatMoney(expenseTotal)}`}>
           {expenses.length === 0 ? (
             <Empty>Bu ay gider yok.</Empty>

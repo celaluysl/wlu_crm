@@ -158,3 +158,126 @@ export async function isMonthClosed(month: string) {
   const data = check(await supabase.from("periods").select("closed_at").eq("month", `${month}-01`).maybeSingle());
   return Boolean(data?.closed_at);
 }
+
+// --- Tedarikçi ---------------------------------------------------------------
+
+export async function listVendors() {
+  const supabase = await createClient();
+  const [vendors, assignments] = await Promise.all([
+    supabase.from("vendors").select("id, name, phone, email, iban").is("archived_at", null).order("name"),
+    supabase
+      .from("vendor_assignments")
+      .select("id, vendor_id, start_date, end_date, amount, account_kind, description, client_services(name, services(name), clients(name))")
+      .is("archived_at", null)
+      .order("start_date"),
+  ]);
+  const rows = check(assignments) ?? [];
+  return (check(vendors) ?? []).map((vendor) => ({
+    ...vendor,
+    assignments: rows.filter((a) => a.vendor_id === vendor.id),
+  }));
+}
+
+export async function listVendorAccruals(month: string) {
+  const supabase = await createClient();
+  const { start } = monthBounds(month);
+  const rows = check(
+    await supabase
+      .from("vendor_accruals")
+      .select("id, vendor_id, period_month, amount, account_kind, description, cancelled_at, vendors(name)")
+      .lte("period_month", start)
+      .order("period_month"),
+  ) ?? [];
+  if (rows.length === 0) return [];
+  const balances = check(
+    await supabase.from("vendor_accrual_balances").select("vendor_accrual_id, paid_amount, remaining_amount, status"),
+  ) ?? [];
+  const byId = new Map(balances.map((b) => [b.vendor_accrual_id, b]));
+  return rows
+    .map((row) => ({
+      ...row,
+      paid: byId.get(row.id)?.paid_amount ?? 0,
+      remaining: byId.get(row.id)?.remaining_amount ?? row.amount,
+      status: byId.get(row.id)?.status ?? "pending",
+    }))
+    .filter((row) => row.period_month === start || (row.status !== "paid" && row.status !== "cancelled"));
+}
+
+export async function listVendorPayments(month: string) {
+  const supabase = await createClient();
+  const { start, end } = monthBounds(month);
+  return (
+    check(
+      await supabase
+        .from("vendor_payments")
+        .select("id, payment_date, amount, account_kind, notes, voided_at, void_reason, vendors(name), accounts(name)")
+        .gte("payment_date", start)
+        .lte("payment_date", end)
+        .order("payment_date", { ascending: false }),
+    ) ?? []
+  );
+}
+
+// --- Maaş --------------------------------------------------------------------
+
+export async function listSalaries() {
+  const supabase = await createClient();
+  return (
+    check(
+      await supabase
+        .from("salary_configs")
+        .select("id, profile_id, valid_from, amount, account_kind, profiles!salary_configs_profile_id_fkey(full_name, email)")
+        .is("archived_at", null)
+        .order("valid_from", { ascending: false }),
+    ) ?? []
+  );
+}
+
+export async function listPayroll(month: string) {
+  const supabase = await createClient();
+  const { start } = monthBounds(month);
+  const rows = check(
+    await supabase
+      .from("payroll_entries")
+      .select("id, profile_id, period_month, amount, account_kind, description, source, cancelled_at, profiles!payroll_entries_profile_id_fkey(full_name, email)")
+      .lte("period_month", start)
+      .order("period_month"),
+  ) ?? [];
+  if (rows.length === 0) return [];
+  const balances = check(
+    await supabase.from("payroll_entry_balances").select("payroll_entry_id, paid_amount, remaining_amount, status"),
+  ) ?? [];
+  const byId = new Map(balances.map((b) => [b.payroll_entry_id, b]));
+  return rows
+    .map((row) => ({
+      ...row,
+      paid: byId.get(row.id)?.paid_amount ?? 0,
+      remaining: byId.get(row.id)?.remaining_amount ?? row.amount,
+      status: byId.get(row.id)?.status ?? "pending",
+    }))
+    .filter((row) => row.period_month === start || (row.status !== "paid" && row.status !== "cancelled"));
+}
+
+// --- Tekrarlayan gider -------------------------------------------------------
+
+// Şablonlar ve verilen ayda girilip girilmediği.
+export async function listRecurringExpenses(month: string) {
+  const supabase = await createClient();
+  const { start, end } = monthBounds(month);
+  const [templates, posted] = await Promise.all([
+    supabase
+      .from("recurring_expense_templates")
+      .select("id, description, amount, vat_amount, day_of_month, account_kind, account_id, category_id, accounts(name)")
+      .is("archived_at", null)
+      .order("day_of_month"),
+    supabase
+      .from("expenses")
+      .select("recurring_template_id")
+      .not("recurring_template_id", "is", null)
+      .is("voided_at", null)
+      .gte("expense_date", start)
+      .lte("expense_date", end),
+  ]);
+  const done = new Set((check(posted) ?? []).map((e) => e.recurring_template_id));
+  return (check(templates) ?? []).map((template) => ({ ...template, posted: done.has(template.id) }));
+}
