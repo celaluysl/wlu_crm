@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { NavLink } from "@/components/layout/nav-link";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
+import { listServiceTypesInUse } from "@/features/clients/queries";
 import { countUnreadNotifications } from "@/features/notifications/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
@@ -21,8 +22,6 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     title: "Müşteriler",
     items: [
       { href: "/musteriler", label: "Müşteriler" },
-      { href: "/hizmetler", label: "Hizmetler" },
-      { href: "/hosting", label: "Hosting" },
       { href: "/raporlar", label: "Raporlar" },
     ],
   },
@@ -69,15 +68,24 @@ async function AppShell({ children }: { children: React.ReactNode }) {
   if (result.status === "signed-out") redirect("/giris");
   if (result.status === "closed") return <ClosedAccount />;
   const { user } = result;
-  const unread = await countUnreadNotifications();
-  const groups = NAV.map((group) => ({
+  const [unread, serviceTypes] = await Promise.all([countUnreadNotifications(), listServiceTypesInUse()]);
+  // Hizmetler bölümü: kullanılan her hizmet türü ayrı satırdır.
+  const serviceGroup = {
+    title: "Hizmetler",
+    items: [
+      { href: "/hizmetler", label: "Tüm hizmetler" },
+      ...serviceTypes.map((name) => ({ href: `/hizmetler?tur=${encodeURIComponent(name)}`, label: name })),
+      { href: "/hosting", label: "Hosting" },
+    ] as NavItem[],
+  };
+  const groups = [...NAV.slice(0, 2), serviceGroup, ...NAV.slice(2)].map((group) => ({
     ...group,
     items: group.items.filter((item) => !item.permission || user.permissions.includes(item.permission)),
   })).filter((group) => group.items.length > 0);
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-col border-b border-slate-200 bg-slate-50 md:w-56 md:border-r md:border-b-0">
+      <aside className="flex shrink-0 flex-col border-b border-slate-200 bg-slate-50 md:sticky md:top-0 md:h-dvh md:w-56 md:border-r md:border-b-0">
         <p className="px-4 pt-4 pb-2 text-sm font-semibold tracking-tight text-slate-900 md:pb-4">Welistup CRM</p>
         <form action="/ara" role="search" className="px-2 pb-2">
           <input
@@ -88,7 +96,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
             className="h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
           />
         </form>
-        <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:gap-0 md:overflow-y-auto">
+        <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto px-2 pb-2 md:min-h-0 md:flex-1 md:flex-col md:gap-0 md:overflow-y-auto">
           {groups.map((group, index) => (
             <div key={group.title ?? index} className="flex gap-1 md:mb-3 md:flex-col md:gap-0.5">
               {group.title ? (

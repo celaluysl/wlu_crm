@@ -205,3 +205,22 @@ export async function listAllServices() {
     })
     .sort((a, b) => a.client.localeCompare(b.client, "tr") || a.name.localeCompare(b.name, "tr"));
 }
+
+// Menü için: süren hizmeti olan hizmet türleri (hosting hariç), adet sırasıyla.
+export async function listServiceTypesInUse() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("client_services")
+    .select("end_date, services(name, is_hosting)")
+    .is("archived_at", null)
+    .limit(2000);
+  if (error) throw new Error(error.message);
+  const day = new Date().toISOString().slice(0, 10);
+  const counts = new Map<string, number>();
+  for (const row of data) {
+    if (!row.services || row.services.is_hosting) continue;
+    if (row.end_date && row.end_date < day) continue;
+    counts.set(row.services.name, (counts.get(row.services.name) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr")).map(([name]) => name);
+}

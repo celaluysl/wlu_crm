@@ -1,11 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
+// Menü satırı. Adreste "tur" gibi bir parametre varsa satır yalnızca o parametreyle eşleşince seçili görünür;
+// böylece "Tüm hizmetler" ile "SEO" aynı sayfada olsa da ayrı ayrı işaretlenir.
 export function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   const pathname = usePathname();
-  const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const searchParams = useSearchParams();
+  const [path, query] = href.split("?");
+  const wanted = new URLSearchParams(query ?? "").get("tur");
+  const current = searchParams.get("tur");
+  const pathActive = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
+  const active = pathActive && (path === "/hizmetler" && pathname === "/hizmetler" ? wanted === current : true);
   return (
     <Link
       href={href}
