@@ -6,25 +6,51 @@ import { signOut } from "@/features/auth/actions";
 import { countUnreadNotifications } from "@/features/notifications/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
-// Menü. İzin isteyen bölümler eklendikçe `permission` alanı doldurulur.
-const NAV: { href: string; label: string; permission?: string }[] = [
-  { href: "/", label: "Pano" },
-  { href: "/bildirimler", label: "Bildirimler" },
-  { href: "/gorevler", label: "Görevler" },
-  { href: "/raporlar", label: "Raporlar" },
-  { href: "/musteriler", label: "Müşteriler" },
-  { href: "/satis", label: "Satış", permission: "sales.view" },
-  { href: "/teklifler", label: "Teklifler", permission: "sales.view" },
-  { href: "/proformalar", label: "Proformalar", permission: "sales.view" },
-  { href: "/alacaklar", label: "Alacaklar", permission: "finance.view" },
-  { href: "/tahsilatlar", label: "Tahsilatlar", permission: "finance.view" },
-  { href: "/giderler", label: "Gider ve gelir", permission: "finance.view" },
-  { href: "/tedarikciler", label: "Tedarikçiler", permission: "finance.view" },
-  { href: "/maaslar", label: "Maaşlar", permission: "payroll.view" },
-  { href: "/kasa", label: "Kasa", permission: "finance.view" },
-  { href: "/kapanis", label: "Ay kapanışı", permission: "period.close" },
-  { href: "/ekip", label: "Ekip" },
-  { href: "/ayarlar", label: "Ayarlar", permission: "settings.manage" },
+// Menü, bölümlere ayrılmıştır. İzin isteyen satırlarda `permission` doludur; boş kalan bölüm gösterilmez.
+type NavItem = { href: string; label: string; permission?: string };
+const NAV: { title?: string; items: NavItem[] }[] = [
+  {
+    items: [
+      { href: "/", label: "Pano" },
+      { href: "/bildirimler", label: "Bildirimler" },
+      { href: "/gorevler", label: "Görevler" },
+      { href: "/sureler", label: "Süreler" },
+    ],
+  },
+  {
+    title: "Müşteriler",
+    items: [
+      { href: "/musteriler", label: "Müşteriler" },
+      { href: "/raporlar", label: "Raporlar" },
+    ],
+  },
+  {
+    title: "Satış",
+    items: [
+      { href: "/satis", label: "Satış", permission: "sales.view" },
+      { href: "/teklifler", label: "Teklifler", permission: "sales.view" },
+      { href: "/proformalar", label: "Proformalar", permission: "sales.view" },
+    ],
+  },
+  {
+    title: "Para",
+    items: [
+      { href: "/alacaklar", label: "Alacaklar", permission: "finance.view" },
+      { href: "/tahsilatlar", label: "Tahsilatlar", permission: "finance.view" },
+      { href: "/giderler", label: "Gider ve gelir", permission: "finance.view" },
+      { href: "/tedarikciler", label: "Tedarikçiler", permission: "finance.view" },
+      { href: "/maaslar", label: "Maaşlar", permission: "payroll.view" },
+      { href: "/kasa", label: "Kasa", permission: "finance.view" },
+      { href: "/kapanis", label: "Ay kapanışı", permission: "period.close" },
+    ],
+  },
+  {
+    title: "Yönetim",
+    items: [
+      { href: "/ekip", label: "Ekip" },
+      { href: "/ayarlar", label: "Ayarlar", permission: "settings.manage" },
+    ],
+  },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -42,20 +68,32 @@ async function AppShell({ children }: { children: React.ReactNode }) {
   if (result.status === "closed") return <ClosedAccount />;
   const { user } = result;
   const unread = await countUnreadNotifications();
-  const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission));
+  const groups = NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.permission || user.permissions.includes(item.permission)),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col border-b border-slate-200 bg-slate-50 md:w-56 md:border-r md:border-b-0">
         <p className="px-4 pt-4 pb-2 text-sm font-semibold tracking-tight text-slate-900 md:pb-4">Welistup CRM</p>
-        <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
-          {items.map((item) => (
-            <NavLink key={item.href} href={item.href}>
-              {item.label}
-              {item.href === "/bildirimler" && unread > 0 ? (
-                <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">{unread}</span>
+        <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:gap-0 md:overflow-y-auto">
+          {groups.map((group, index) => (
+            <div key={group.title ?? index} className="flex gap-1 md:mb-3 md:flex-col md:gap-0.5">
+              {group.title ? (
+                <p className="hidden px-3 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase md:block">
+                  {group.title}
+                </p>
               ) : null}
-            </NavLink>
+              {group.items.map((item) => (
+                <NavLink key={item.href} href={item.href}>
+                  {item.label}
+                  {item.href === "/bildirimler" && unread > 0 ? (
+                    <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">{unread}</span>
+                  ) : null}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3">

@@ -25,6 +25,9 @@ export default async function DashboardPage() {
     .filter((t) => t.status !== "done" && (t.createdBy === user.id || t.assignees.some((a) => a.id === user.id)))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
   const overdueTasks = mine.filter((t) => t.dueDate !== null && t.dueDate < day).length;
+  const weekEnd = new Date(Date.parse(day) + 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const dueToday = mine.filter((t) => t.dueDate === day).length;
+  const dueThisWeek = mine.filter((t) => t.dueDate !== null && t.dueDate >= day && t.dueDate <= weekEnd).length;
   const open = receivables.filter((r) => r.status !== "paid" && r.status !== "cancelled");
   const overdue = open.filter((r) => r.status === "overdue");
   const sum = (rows: typeof open) => rows.reduce((total, row) => total + row.remaining, 0);
@@ -33,6 +36,21 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title={`Hoş geldin${user.fullName ? `, ${user.fullName}` : ""}`} description={formatDate(day)} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Gecikmiş görev", value: String(overdueTasks), alert: overdueTasks > 0 },
+          { label: "Bugün teslim", value: String(dueToday), alert: false },
+          { label: "Bu hafta", value: String(dueThisWeek), alert: false },
+          seesMoney
+            ? { label: "Vadesi geçmiş alacak", value: formatMoney(sum(overdue)), alert: overdue.length > 0 }
+            : { label: "Açık görev", value: String(mine.length), alert: false },
+        ].map((tile) => (
+          <div key={tile.label} className="rounded-lg border border-slate-200 px-4 py-3">
+            <p className="text-xs text-slate-500">{tile.label}</p>
+            <p className={`mt-1 text-xl font-semibold tabular-nums ${tile.alert ? "text-rose-700" : "text-slate-900"}`}>{tile.value}</p>
+          </div>
+        ))}
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
           title={`Açık görevlerim (${mine.length})${overdueTasks > 0 ? ` · ${overdueTasks} gecikmiş` : ""}`}

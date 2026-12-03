@@ -77,6 +77,7 @@ export async function listClientServices(clientId: string) {
   return data.map((service) => ({
     id: service.id,
     name: service.name || service.services?.name || "",
+    type: service.services?.name ?? "",
     isHosting: service.services?.is_hosting ?? false,
     startDate: service.start_date,
     endDate: service.end_date,

@@ -6,6 +6,14 @@ function check<T>(result: { data: T; error: { message: string } | null }) {
   return result.data;
 }
 
+// Hizmetin görünen adı. Aynı adı (alan adını) taşıyan iki hizmet karışmasın diye türü de yazılır.
+function serviceLabel(cs: { name: string | null; services: { name: string } | null } | null) {
+  if (!cs) return null;
+  const type = cs.services?.name ?? "";
+  if (!cs.name) return type || "Hizmet";
+  return type && type !== cs.name ? `${cs.name} (${type})` : cs.name;
+}
+
 const personName = (profile: { full_name: string | null; email: string } | null) => profile?.full_name || profile?.email || "";
 
 // Arşivlenmemiş görevler. Biten görevlerden yalnızca son 14 gününkiler gelir.
@@ -33,7 +41,7 @@ export async function listTasks() {
     dueDate: row.due_date,
     createdBy: row.created_by,
     client: row.clients?.name ?? null,
-    service: row.client_services ? row.client_services.name || row.client_services.services?.name || null : null,
+    service: serviceLabel(row.client_services),
     assignees: row.task_assignees.map((a) => ({ id: a.profile_id, name: personName(a.profiles) })),
     labels: row.task_labels.flatMap((l) => (l.labels ? [l.labels] : [])),
     checklistDone: row.task_checklist_items.filter((item) => item.is_done).length,
@@ -72,7 +80,7 @@ export async function getTask(id: string) {
   return {
     ...task,
     creatorName: personName(task.creator),
-    service: task.client_services ? task.client_services.name || task.client_services.services?.name || null : null,
+    service: serviceLabel(task.client_services),
     assignees: (check(assignees) ?? []).map((a) => ({ id: a.id, profileId: a.profile_id, name: personName(a.profiles) })),
     checklist: check(checklist) ?? [],
     labels: check(labels) ?? [],
@@ -98,7 +106,7 @@ export async function listServiceOptions() {
       .is("archived_at", null),
   ) ?? [];
   return rows
-    .map((row) => ({ value: row.id, label: `${row.clients?.name ?? "—"} · ${row.name || row.services?.name || "Hizmet"}` }))
+    .map((row) => ({ value: row.id, label: `${row.clients?.name ?? "—"} · ${serviceLabel(row)}` }))
     .sort((a, b) => a.label.localeCompare(b.label, "tr"));
 }
 
@@ -124,7 +132,7 @@ export async function listTaskTemplates() {
     priority: row.priority,
     day: row.day_of_month,
     target: row.client_services
-      ? `${row.clients?.name ?? "—"} · ${row.client_services.name || row.client_services.services?.name || "Hizmet"}`
+      ? `${row.clients?.name ?? "—"} · ${serviceLabel(row.client_services)}`
       : "Genel",
     assignees: row.recurring_task_template_assignees.map((a) => personName(a.profiles)).filter(Boolean),
   }));
@@ -148,7 +156,7 @@ export async function listReports(month: string) {
       link: row.link,
       notes: row.notes,
       client: row.client_services?.clients?.name ?? "—",
-      service: row.client_services?.name || row.client_services?.services?.name || "Hizmet",
+      service: serviceLabel(row.client_services) ?? "Hizmet",
     }))
     .sort((a, b) => a.client.localeCompare(b.client, "tr"));
 }
@@ -172,5 +180,35 @@ export async function listClientTasks(clientId: string) {
     status: row.status,
     dueDate: row.due_date,
     assignees: row.task_assignees.map((a) => personName(a.profiles)).filter(Boolean),
+  }));
+}
+
+// Bir ayın süre kayıtları. Kişi kendi kayıtlarını, tasks.view izni olan hepsini görür (veritabanı kuralı).
+export async function listTimeEntries(month: string) {
+  const supabase = await createClient();
+  const [year, m] = month.split("-").map(Number);
+  const end = new Date(Date.UTC(year, m, 0)).toISOString().slice(0, 10);
+  const rows = check(
+    await supabase
+      .from("time_entries")
+      .select(
+        "id, entry_date, minutes, notes, task_id, profiles!time_entries_profile_id_fkey(full_name, email), tasks(title), client_services(name, services(name), clients(name))",
+      )
+      .gte("entry_date", `${month}-01`)
+      .lte("entry_date", end)
+      .is("archived_at", null)
+      .order("entry_date", { ascending: false })
+      .limit(5000),
+  ) ?? [];
+  return rows.map((row) => ({
+    id: row.id,
+    date: row.entry_date,
+    minutes: row.minutes,
+    notes: row.notes,
+    taskId: row.task_id,
+    task: row.tasks?.title ?? null,
+    person: personName(row.profiles),
+    client: row.client_services?.clients?.name ?? "Müşterisiz",
+    service: serviceLabel(row.client_services),
   }));
 }

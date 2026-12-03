@@ -88,6 +88,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                           >
                             {service.name}
                           </Link>
+                          {service.type && service.type !== service.name ? (
+                            <span className="block text-xs text-slate-500">{service.type}</span>
+                          ) : null}
                         </td>
                         <td className="py-2 pr-3">
                           <Badge className={status.className}>{status.label}</Badge>
