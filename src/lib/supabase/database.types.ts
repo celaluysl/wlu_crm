@@ -845,6 +845,7 @@ export type Database = {
           description: string
           expense_date: string
           id: string
+          recurring_template_id: string | null
           updated_at: string
           vat_amount: number
           void_reason: string | null
@@ -861,6 +862,7 @@ export type Database = {
           description: string
           expense_date: string
           id?: string
+          recurring_template_id?: string | null
           updated_at?: string
           vat_amount?: number
           void_reason?: string | null
@@ -876,6 +878,7 @@ export type Database = {
           description?: string
           expense_date?: string
           id?: string
+          recurring_template_id?: string | null
           updated_at?: string
           vat_amount?: number
           void_reason?: string | null
@@ -908,6 +911,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_recurring_template_id_fkey"
+            columns: ["recurring_template_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_expense_templates"
             referencedColumns: ["id"]
           },
         ]
@@ -2054,6 +2064,149 @@ export type Database = {
           },
         ]
       }
+      payroll_entries: {
+        Row: {
+          account_kind: string
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          period_month: string
+          profile_id: string
+          source: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          period_month: string
+          profile_id: string
+          source?: string
+          updated_at?: string
+        }
+        Update: {
+          account_kind?: string
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          period_month?: string
+          profile_id?: string
+          source?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_entries_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payroll_payments: {
+        Row: {
+          account_id: string
+          account_kind: string
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          payment_date: string
+          payroll_entry_id: string
+          updated_at: string
+          void_reason: string | null
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          account_kind: string
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          payment_date: string
+          payroll_entry_id: string
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          account_kind?: string
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          payment_date?: string
+          payroll_entry_id?: string
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_payments_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "payroll_payments_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_payments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_payments_payroll_entry_id_fkey"
+            columns: ["payroll_entry_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_payments_payroll_entry_id_fkey"
+            columns: ["payroll_entry_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_entry_balances"
+            referencedColumns: ["payroll_entry_id"]
+          },
+        ]
+      }
       periods: {
         Row: {
           closed_at: string | null
@@ -2462,6 +2615,81 @@ export type Database = {
           },
         ]
       }
+      recurring_expense_templates: {
+        Row: {
+          account_id: string
+          account_kind: string
+          amount: number
+          archived_at: string | null
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          day_of_month: number
+          description: string
+          id: string
+          updated_at: string
+          vat_amount: number
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          account_kind: string
+          amount: number
+          archived_at?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day_of_month?: number
+          description: string
+          id?: string
+          updated_at?: string
+          vat_amount?: number
+        }
+        Update: {
+          account_id?: string
+          account_kind?: string
+          amount?: number
+          archived_at?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          day_of_month?: number
+          description?: string
+          id?: string
+          updated_at?: string
+          vat_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_expense_templates_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "recurring_expense_templates_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_expense_templates_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_expense_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           created_at: string
@@ -2548,6 +2776,61 @@ export type Database = {
           {
             foreignKeyName: "roles_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      salary_configs: {
+        Row: {
+          account_kind: string
+          amount: number
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          profile_id: string
+          updated_at: string
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          amount: number
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          profile_id: string
+          updated_at?: string
+          valid_from: string
+        }
+        Update: {
+          account_kind?: string
+          amount?: number
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          profile_id?: string
+          updated_at?: string
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "salary_configs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "salary_configs_profile_id_fkey"
+            columns: ["profile_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -2733,6 +3016,341 @@ export type Database = {
           },
         ]
       }
+      vendor_accruals: {
+        Row: {
+          account_kind: string
+          amount: number
+          assignment_id: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          period_month: string
+          updated_at: string
+          vendor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          amount: number
+          assignment_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          period_month: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          account_kind?: string
+          amount?: number
+          assignment_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          period_month?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_accruals_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_accruals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_accruals_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_assignments: {
+        Row: {
+          account_kind: string
+          amount: number
+          archived_at: string | null
+          client_service_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_date: string | null
+          id: string
+          start_date: string
+          updated_at: string
+          vendor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          amount: number
+          archived_at?: string | null
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          start_date: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          account_kind?: string
+          amount?: number
+          archived_at?: string | null
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          start_date?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_assignments_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "vendor_assignments_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_assignments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_assignments_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_payment_allocations: {
+        Row: {
+          account_kind: string
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          updated_at: string
+          vendor_accrual_id: string
+          vendor_payment_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          updated_at?: string
+          vendor_accrual_id: string
+          vendor_payment_id: string
+        }
+        Update: {
+          account_kind?: string
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          updated_at?: string
+          vendor_accrual_id?: string
+          vendor_payment_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_payment_allocations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_payment_allocations_vendor_accrual_id_fkey"
+            columns: ["vendor_accrual_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_accrual_balances"
+            referencedColumns: ["vendor_accrual_id"]
+          },
+          {
+            foreignKeyName: "vendor_payment_allocations_vendor_accrual_id_fkey"
+            columns: ["vendor_accrual_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_accruals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_payment_allocations_vendor_payment_id_fkey"
+            columns: ["vendor_payment_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_payments: {
+        Row: {
+          account_id: string
+          account_kind: string
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          payment_date: string
+          updated_at: string
+          vendor_id: string
+          void_reason: string | null
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          account_kind: string
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          payment_date: string
+          updated_at?: string
+          vendor_id: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          account_kind?: string
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          payment_date?: string
+          updated_at?: string
+          vendor_id?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_payments_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "vendor_payments_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_payments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_payments_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendors: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          email: string | null
+          iban: string | null
+          id: string
+          name: string
+          notes: string | null
+          phone: string | null
+          tax_number: string | null
+          tax_office: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          iban?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          phone?: string | null
+          tax_number?: string | null
+          tax_office?: string | null
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          iban?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          tax_number?: string | null
+          tax_office?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendors_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       account_balances: {
@@ -2741,6 +3359,14 @@ export type Database = {
           balance: number | null
         }
         ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          balance?: never
+        }
+        Update: {
+          account_id?: string | null
+          balance?: never
+        }
         Relationships: []
       }
       client_service_current_prices: {
@@ -2823,6 +3449,16 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      payroll_entry_balances: {
+        Row: {
+          paid_amount: number | null
+          payroll_entry_id: string | null
+          remaining_amount: number | null
+          status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       receivable_balances: {
         Row: {
           allocated_amount: number | null
@@ -2830,6 +3466,16 @@ export type Database = {
           receivable_id: string | null
           remaining_amount: number | null
           status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      vendor_accrual_balances: {
+        Row: {
+          paid_amount: number | null
+          remaining_amount: number | null
+          status: string | null
+          vendor_accrual_id: string | null
         }
         ComputedFields: never
         Relationships: []
@@ -2848,7 +3494,9 @@ export type Database = {
         Args: { p_receivable_id: string }
         Returns: Json
       }
+      generate_payroll: { Args: { p_month: string }; Returns: Json }
       generate_receivables: { Args: { p_month: string }; Returns: Json }
+      generate_vendor_accruals: { Args: { p_month: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
