@@ -21,6 +21,8 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     title: "Müşteriler",
     items: [
       { href: "/musteriler", label: "Müşteriler" },
+      { href: "/hizmetler", label: "Hizmetler" },
+      { href: "/hosting", label: "Hosting" },
       { href: "/raporlar", label: "Raporlar" },
     ],
   },

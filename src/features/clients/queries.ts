@@ -160,3 +160,48 @@ export async function listCatalog() {
   if (error) throw new Error(error.message);
   return data;
 }
+
+// Bütün müşterilerin hizmetleri (hizmet ve hosting listeleri için). Fiyatı yalnızca görme izni olan görür.
+export async function listAllServices() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("client_services")
+    .select(
+      "id, client_id, name, start_date, end_date, billing_period, period_months, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(domain, renewal_date, notes)",
+    )
+    .is("archived_at", null)
+    .limit(2000);
+  if (error) throw new Error(error.message);
+  const [statuses, prices] = await Promise.all([
+    supabase.from("client_service_statuses").select("client_service_id, status"),
+    supabase.from("client_service_current_prices").select("client_service_id, amount, currency, account_kind"),
+  ]);
+  if (statuses.error) throw new Error(statuses.error.message);
+  if (prices.error) throw new Error(prices.error.message);
+  const statusById = new Map(statuses.data.map((s) => [s.client_service_id, s.status]));
+  const priceById = new Map(prices.data.map((p) => [p.client_service_id, p]));
+
+  return data
+    .map((row) => {
+      const hosting = Array.isArray(row.hosting_details) ? row.hosting_details[0] : row.hosting_details;
+      return {
+        id: row.id,
+        clientId: row.client_id,
+        client: row.clients?.name ?? "",
+        name: row.name || row.services?.name || "",
+        type: row.services?.name ?? "",
+        isHosting: row.services?.is_hosting ?? false,
+        startDate: row.start_date,
+        endDate: row.end_date,
+        billingPeriod: row.billing_period,
+        periodMonths: row.period_months,
+        owner: row.owner?.full_name ?? null,
+        status: statusById.get(row.id) ?? "active",
+        price: priceById.get(row.id) ?? null,
+        domain: hosting?.domain ?? null,
+        renewalDate: hosting?.renewal_date ?? null,
+        hostingNotes: hosting?.notes ?? null,
+      };
+    })
+    .sort((a, b) => a.client.localeCompare(b.client, "tr") || a.name.localeCompare(b.name, "tr"));
+}
