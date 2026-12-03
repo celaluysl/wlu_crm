@@ -24,7 +24,7 @@ import { ACCOUNT_KIND_LABELS, formatDate, formatDateTime, formatMoney, today } f
 export const metadata: Metadata = { title: "Ay kapanışı" };
 
 const ROWS: { key: keyof PeriodTotals["invoiced"]; label: string; sign: 1 | -1 }[] = [
-  { key: "service_income", label: "Hizmet geliri (ayın alacakları)", sign: 1 },
+  { key: "service_income", label: "Hizmet geliri (ay içinde tahsil edilen)", sign: 1 },
   { key: "other_income", label: "Hizmet dışı gelir", sign: 1 },
   { key: "expenses", label: "Giderler", sign: -1 },
   { key: "payroll", label: "Maaşlar", sign: -1 },
@@ -61,10 +61,10 @@ function TotalsTable({ totals }: { totals: PeriodTotals }) {
             <td className={cell}>{formatMoney(sum("profit"))}</td>
           </tr>
           <tr className="text-xs text-slate-500">
-            <td className="px-3 py-1.5">Bilgi: ay içinde tahsil edilen</td>
-            <td className={cell}>{formatMoney(Number(totals.invoiced.collected))}</td>
-            <td className={cell}>{formatMoney(Number(totals.uninvoiced.collected))}</td>
-            <td className={cell}>{formatMoney(sum("collected"))}</td>
+            <td className="px-3 py-1.5">Bilgi: ayın alacakları (tahsil edilmeyen kâra sayılmaz)</td>
+            <td className={cell}>{formatMoney(Number(totals.invoiced.billed))}</td>
+            <td className={cell}>{formatMoney(Number(totals.uninvoiced.billed))}</td>
+            <td className={cell}>{formatMoney(sum("billed"))}</td>
           </tr>
         </tbody>
       </table>

@@ -145,6 +145,14 @@ select t.satir('Mart alacakları girilir', 2, $$
   insert into public.receivables (client_id, period_month, due_date, account_kind, net_amount, vat_rate, description) values
     ('00000000-0000-0000-0000-00000000d001', '2026-03-01', '2026-03-10', 'invoiced', 10000, 20, 'SEO'),
     ('00000000-0000-0000-0000-00000000d001', '2026-03-01', '2026-03-10', 'uninvoiced', 5000, 0, 'Elden')$$);
+select t.esit('tahsil edilmeyen alacak kâra sayılmaz', 0, $$
+  select (public.preview_period_close('2026-03-01') #>> '{totals,invoiced,service_income}')::numeric$$);
+select t.esit('ayın alacağı bilgi olarak döner', 12000, $$
+  select (public.preview_period_close('2026-03-01') #>> '{totals,invoiced,billed}')::numeric$$);
+select t.satir('Mart tahsilatları girilir', 2, $$
+  insert into public.payments (client_id, account_id, payment_date, amount) values
+    ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000f001', '2026-03-15', 12000),
+    ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000f002', '2026-03-15', 5000)$$);
 select t.satir('Mart gideri girilir', 1, $$
   insert into public.expenses (account_id, expense_date, amount, description)
   values ('00000000-0000-0000-0000-00000000f001', '2026-03-12', 2000, 'Kira')$$);
@@ -229,7 +237,7 @@ select t.satir('kâr payı ödenir', 1, $$
   insert into public.profit_payouts (profit_distribution_id, account_id, payment_date, amount)
   select id, '00000000-0000-0000-0000-00000000f001', '2026-04-05', 1000 from public.profit_distributions
   where account_kind = 'invoiced' and profile_id = '00000000-0000-0000-0000-0000000000b1'$$);
-select t.esit('kâr payı ödemesi kasadan çıkar', 109000, $$
+select t.esit('kâr payı ödemesi kasadan çıkar', 121000, $$
   select balance from public.account_balances where account_id = '00000000-0000-0000-0000-00000000f001'$$);
 select t.reddedilmeli('kâr payının kalanından fazlası ödenemez', $$
   insert into public.profit_payouts (profit_distribution_id, account_id, payment_date, amount)
@@ -248,7 +256,7 @@ select t.esit('kalan pay hesaplanır', 766.49, $$
 select t.reddedilmeli('kâr payı ödenmişken ay açılamaz', $$select public.reopen_period('2026-03-01', 'Düzeltme')$$);
 select t.satir('kâr payı ödemesi iptal edilir', 1, $$
   update public.profit_payouts set voided_at = now(), void_reason = 'Yanlış'$$);
-select t.esit('iptal kasaya geri yazar', 110000, $$
+select t.esit('iptal kasaya geri yazar', 122000, $$
   select balance from public.account_balances where account_id = '00000000-0000-0000-0000-00000000f001'$$);
 select t.reddedilmeli('neden yazılmadan ay açılamaz', $$select public.reopen_period('2026-03-01', '  ')$$);
 select t.reddedilmeli('kapalı olmayan ay açılamaz', $$select public.reopen_period('2026-05-01', 'Deneme')$$);
@@ -263,6 +271,9 @@ select t.reddedilmeli('geçersiz kapanışın kâr payı ödenemez', $$
 select t.satir('açılan aya alacak eklenir', 1, $$
   insert into public.receivables (client_id, period_month, due_date, account_kind, net_amount, description)
   values ('00000000-0000-0000-0000-00000000d001', '2026-03-01', '2026-03-20', 'invoiced', 100, 'Unutulan')$$);
+select t.satir('açılan aya tahsilat eklenir', 1, $$
+  insert into public.payments (client_id, account_id, payment_date, amount)
+  values ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000f001', '2026-03-20', 100)$$);
 select t.satir('ay yeniden kapanır', 1, $$select public.close_period('2026-03-01')$$);
 select t.satir('geçerli kapanış tektir', 1, $$select 1 from public.period_closes where is_valid$$);
 select t.satir('iki kapanış kaydı da durur', 2, $$select 1 from public.period_closes$$);

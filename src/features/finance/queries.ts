@@ -291,7 +291,7 @@ export type KindTotals = {
   payroll: number;
   vendors: number;
   profit: number;
-  collected: number;
+  billed: number;
 };
 export type PeriodTotals = { invoiced: KindTotals; uninvoiced: KindTotals };
 export type ClosePreview = {

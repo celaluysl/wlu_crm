@@ -258,7 +258,7 @@ Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
    - Tablolar `net_amount`, `vat_rate`, `vat_amount`, `gross_amount` sütunlarının dördünü de tutar. Faturasız kayıtlarda KDV oranı sıfırdır.
 5. **Muhasebeci faturasız kayıtları görmez** (yalnızca ortaklar). Muhasebeci eklendiğinde yeniden sorulacak.
 
-**Onay bekleyen karar:** Ay kapanışında kâr **tahakkuk esasıyla** hesaplanıyor (ayın alacakları gelir sayılır, tahsil edilmemiş olsa da). Bu karar kullanıcıya sorulmadan verildi; ayrıntısı bölüm 11'de. Nakit esası istenirse yalnızca hesap fonksiyonu (`private.period_totals`) değişir, tablolar aynı kalır.
+Açık kalan tasarım kararı yok. Kâr hesabı kullanıcı kararıyla **nakit esasına** çevrildi (4 Aralık 2026); ayrıntısı bölüm 11'de.
 
 ## 10. Aşama 3 uygulama notları (4 Aralık 2026)
 
@@ -283,9 +283,9 @@ Kullanıcıya sorulmadan verilen kararlar. Yanlışsa değiştirilir; hiçbiri v
 
 Kuruldu: `partner_shares`, `period_closes`, `profit_distributions`, `profit_payouts`; fonksiyonlar `preview_period_close`, `close_period`, `reopen_period`, `set_partner_shares`.
 
-Kullanıcıya sorulmadan verilen kararlar:
+Kararlar (ilki kullanıcının, diğerleri sorulmadan verildi):
 
-1. **Kâr tahakkuk esasıyla hesaplanır.** Gelir = ayın alacakları (KDV dahil, iptal edilenler hariç) + ay içindeki hizmet dışı gelir. Gider = ay içindeki giderler + ayın maaş borçları + ayın tedarikçi hakedişleri. Tahsil edilen tutar önizlemede yalnızca bilgi olarak gösterilir. Sonuç: tahsil edilemeyen bir alacak da kâr sayılır ve dağıtılır; tahsil edilemeyeceği anlaşılan alacak ay kapanmadan iptal edilmelidir. **Bu, ortakların cebine giren parayı belirlediği için onay bekliyor** (bölüm 9).
+1. **Kâr kasaya girene göre hesaplanır (kullanıcı kararı).** Müşterinin henüz ödemediği para kâra sayılmaz. Gelir = ay içinde kasaya giren tahsilat (KDV dahil; hangi ayın alacağına ait olduğuna bakılmaz, avans da girdiği ayda sayılır) + ay içindeki hizmet dışı gelir. Gider = ay içindeki giderler + ayın maaş borçları + ayın tedarikçi hakedişleri; maaş ve hakediş ödenmemiş olsa da ait olduğu ayda düşülür (bu kısım sorulmadan, temkinli taraf seçilerek kararlaştırıldı). Ayın alacak toplamı önizlemede yalnızca bilgi olarak gösterilir. Kapalı aydaki bir tahsilatın sonradan iptali, ters satırın yazıldığı ayın hesabına girer.
 2. **Hesap türü ayrı.** Faturalı ve faturasız kâr ayrı hesaplanır, ayrı dağıtılır ve kendi türündeki kasadan ödenir.
 3. **Kapanış deftere satır yazmaz.** Yalnızca sonucu ve payları kaydeder, ayı kilitler. Kâr payının ortağa ödenmesi ayrı bir kayıttır (`profit_payouts`) ve deftere o zaman düşer. Bu yüzden yeniden açmada geri alınacak defter satırı yoktur; ödenmiş kâr payı varsa ay açılmaz, önce ödeme iptal edilir.
 4. **Kontroller.** Ay bitmiş olmalı; dönem alacakları, tedarikçi hakedişleri ve maaş borçları üretilmiş olmalı; ortak payları tanımlı olmalı. Fiyatı olmayan aktif hizmet kapanışı engellemez, uyarı olarak gösterilir.
