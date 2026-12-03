@@ -77,6 +77,15 @@ async function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col border-b border-slate-200 bg-slate-50 md:w-56 md:border-r md:border-b-0">
         <p className="px-4 pt-4 pb-2 text-sm font-semibold tracking-tight text-slate-900 md:pb-4">Welistup CRM</p>
+        <form action="/ara" role="search" className="px-2 pb-2">
+          <input
+            name="q"
+            type="search"
+            placeholder="Müşteri, hizmet, görev ara"
+            aria-label="Ara"
+            className="h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+          />
+        </form>
         <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:gap-0 md:overflow-y-auto">
           {groups.map((group, index) => (
             <div key={group.title ?? index} className="flex gap-1 md:mb-3 md:flex-col md:gap-0.5">

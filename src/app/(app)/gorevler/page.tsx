@@ -25,7 +25,8 @@ export const metadata: Metadata = { title: "Görevler" };
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ kapsam?: string }> }) {
   const user = await requireUser();
   const canManage = can(user, "tasks.manage");
-  const scope = (await searchParams).kapsam === "hepsi" ? "all" : "mine";
+  const param = (await searchParams).kapsam;
+  const scope = param === "hepsi" ? "all" : param === "hafta" ? "week" : "mine";
   const [tasks, services, people, labels, templates] = await Promise.all([
     listTasks(),
     listServiceOptions(),
@@ -33,9 +34,16 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     listLabels(),
     can(user, "tasks.view") ? listTaskTemplates() : Promise.resolve([]),
   ]);
-  const shown =
-    scope === "all" ? tasks : tasks.filter((t) => t.createdBy === user.id || t.assignees.some((a) => a.id === user.id));
   const day = today();
+  const weekEnd = new Date(Date.parse(day) + 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const mine = tasks.filter((t) => t.createdBy === user.id || t.assignees.some((a) => a.id === user.id));
+  // "Haftam": gecikmiş olanlarla birlikte önümüzdeki 7 günde bitmesi gereken görevlerim.
+  const shown =
+    scope === "all"
+      ? tasks
+      : scope === "week"
+        ? mine.filter((t) => t.status !== "done" && t.dueDate !== null && t.dueDate <= weekEnd)
+        : mine;
   const month = day.slice(0, 7);
   const tab = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm ${active ? "bg-slate-900 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-50"}`;
@@ -46,6 +54,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href="/gorevler" className={tab(scope === "mine")}>
           Benim görevlerim
+        </Link>
+        <Link href="/gorevler?kapsam=hafta" className={tab(scope === "week")}>
+          Haftam
         </Link>
         <Link href="/gorevler?kapsam=hepsi" className={tab(scope === "all")}>
           Görebildiğim bütün görevler
