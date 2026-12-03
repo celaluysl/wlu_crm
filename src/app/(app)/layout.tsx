@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 // Menü. İzin isteyen bölümler eklendikçe `permission` alanı doldurulur.
 const NAV: { href: string; label: string; permission?: string }[] = [
   { href: "/", label: "Pano" },
+  { href: "/gorevler", label: "Görevler" },
+  { href: "/raporlar", label: "Raporlar" },
   { href: "/musteriler", label: "Müşteriler" },
   { href: "/satis", label: "Satış", permission: "sales.view" },
   { href: "/teklifler", label: "Teklifler", permission: "sales.view" },
