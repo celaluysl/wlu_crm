@@ -1,0 +1,260 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/layout/page-header";
+import { ActionForm } from "@/components/ui/action-form";
+import { Button } from "@/components/ui/button";
+import { Badge, Card, Empty } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { SelectField } from "@/components/ui/select-field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { addClientService, addContact, updateClientRecord, updateContact } from "@/features/clients/actions";
+import { ClientFields } from "@/features/clients/client-fields";
+import {
+  getClient,
+  listActiveProfiles,
+  listCatalog,
+  listClientServices,
+  listContacts,
+} from "@/features/clients/queries";
+import { BILLING_PERIODS } from "@/features/settings/lists";
+import { listItems } from "@/features/settings/queries";
+import { can, requireUser } from "@/lib/auth/current-user";
+import { isUuid } from "@/lib/forms";
+import { ACCOUNT_KIND_LABELS, formatDate, formatMoney, formatPercent, periodLabel, SERVICE_STATUS, today } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Müşteri" };
+
+export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const client = await getClient(id);
+  if (!client) notFound();
+
+  const canManage = can(user, "clients.manage");
+  const canPrice = can(user, "prices.manage");
+  const canUninvoiced = can(user, "finance.uninvoiced");
+
+  const [contacts, services, types, sources, owners, catalog] = await Promise.all([
+    listContacts(id),
+    listClientServices(id),
+    listItems("client_types"),
+    listItems("client_sources"),
+    listActiveProfiles(),
+    canManage ? listCatalog() : Promise.resolve([]),
+  ]);
+  const toOptions = (items: { id: string; name: string }[]) => items.map((i) => ({ value: i.id, label: i.name }));
+
+  return (
+    <>
+      <p className="mb-2 text-sm">
+        <Link href="/musteriler" className="text-slate-600 underline-offset-4 hover:underline">
+          ← Müşteriler
+        </Link>
+      </p>
+      <PageHeader title={client.name} description={client.legal_name ?? undefined} />
+
+      <div className="flex flex-col gap-6">
+        <Card title={`Hizmetler (${services.length})`}>
+          {services.length === 0 ? (
+            <Empty>Bu müşterinin henüz hizmeti yok.</Empty>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[36rem] text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs text-slate-600">
+                  <tr>
+                    <th className="py-2 pr-3 font-medium">Hizmet</th>
+                    <th className="py-2 pr-3 font-medium">Durum</th>
+                    <th className="py-2 pr-3 font-medium">Dönem</th>
+                    <th className="py-2 pr-3 font-medium">Başlangıç</th>
+                    <th className="py-2 pr-3 font-medium">Sorumlu</th>
+                    <th className="py-2 text-right font-medium">Fiyat</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {services.map((service) => {
+                    const status = SERVICE_STATUS[service.status] ?? SERVICE_STATUS.active;
+                    return (
+                      <tr key={service.id}>
+                        <td className="py-2 pr-3">
+                          <Link
+                            href={`/musteriler/${id}/hizmetler/${service.id}`}
+                            className="font-medium text-slate-900 underline-offset-4 hover:underline"
+                          >
+                            {service.name}
+                          </Link>
+                        </td>
+                        <td className="py-2 pr-3">
+                          <Badge className={status.className}>{status.label}</Badge>
+                        </td>
+                        <td className="py-2 pr-3 text-slate-700">{periodLabel(service.billingPeriod, service.periodMonths)}</td>
+                        <td className="py-2 pr-3 text-slate-700">{formatDate(service.startDate)}</td>
+                        <td className="py-2 pr-3 text-slate-700">{service.owner ?? "—"}</td>
+                        <td className="py-2 text-right tabular-nums">
+                          {service.price ? (
+                            <>
+                              {formatMoney(service.price.amount, service.price.currency ?? "TRY")}
+                              {canUninvoiced && service.price.account_kind === "uninvoiced" ? (
+                                <span className="ml-1.5 text-xs text-slate-500">{ACCOUNT_KIND_LABELS.uninvoiced}</span>
+                              ) : null}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {canManage ? (
+            <details className="mt-4 border-t border-slate-200 pt-3">
+              <summary className="cursor-pointer text-sm font-medium text-slate-900">Hizmet ekle</summary>
+              {catalog.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-600">
+                  Önce{" "}
+                  <Link href="/ayarlar/hizmetler" className="underline">
+                    hizmet kataloğuna
+                  </Link>{" "}
+                  hizmet ekleyin.
+                </p>
+              ) : (
+                <ActionForm action={addClientService} className="mt-3 flex flex-col gap-3">
+                  <input type="hidden" name="client_id" value={id} />
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <SelectField
+                      id="service_id"
+                      label="Hizmet"
+                      options={catalog.map((s) => ({ value: s.id, label: s.name }))}
+                      placeholder="Seçin"
+                      required
+                    />
+                    <Field id="svc_name" name="name" label="Görünen ad" hint="Boşsa katalogdaki ad kullanılır." />
+                    <Field id="start_date" label="Başlangıç" type="date" defaultValue={today()} required />
+                    <Field id="end_date" label="Bitiş" type="date" />
+                    <SelectField id="billing_period" label="Dönem" options={BILLING_PERIODS} defaultValue="monthly" />
+                    <Field id="period_months" label="Özel dönem (ay)" inputMode="numeric" hint="Yalnızca dönem Özel ise." />
+                    <SelectField id="svc_owner" name="owner_id" label="Sorumlu" options={owners} placeholder="Seçilmedi" />
+                    {canPrice ? (
+                      <Field
+                        id="amount"
+                        label="Tutar (KDV hariç)"
+                        inputMode="decimal"
+                        hint={
+                          client.default_vat_rate !== null
+                            ? `Bu müşteride KDV ${formatPercent(client.default_vat_rate)} uygulanır.`
+                            : "Boş bırakılırsa fiyat sonra girilir."
+                        }
+                      />
+                    ) : null}
+                    {canPrice && canUninvoiced ? (
+                      <SelectField
+                        id="account_kind"
+                        label="Hesap türü"
+                        options={[
+                          { value: "invoiced", label: "Faturalı" },
+                          { value: "uninvoiced", label: "Faturasız" },
+                        ]}
+                        defaultValue="invoiced"
+                      />
+                    ) : null}
+                  </div>
+                  <div>
+                    <SubmitButton>Hizmeti ekle</SubmitButton>
+                  </div>
+                </ActionForm>
+              )}
+            </details>
+          ) : null}
+        </Card>
+
+        <Card title={`Yetkililer (${contacts.length})`}>
+          {contacts.length === 0 ? <Empty>Yetkili eklenmemiş.</Empty> : null}
+          <ul className="flex flex-col gap-3">
+            {contacts.map((contact) =>
+              canManage ? (
+                <li key={contact.id}>
+                  <ActionForm action={updateContact} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="id" value={contact.id} />
+                    <input type="hidden" name="client_id" value={id} />
+                    <Field id={`c-${contact.id}-name`} name="full_name" label="Ad soyad" defaultValue={contact.full_name} required />
+                    <Field id={`c-${contact.id}-title`} name="title" label="Görev" defaultValue={contact.title ?? ""} />
+                    <Field id={`c-${contact.id}-email`} name="email" label="E-posta" type="email" defaultValue={contact.email ?? ""} />
+                    <Field id={`c-${contact.id}-phone`} name="phone" label="Telefon" defaultValue={contact.phone ?? ""} />
+                    <label className="flex h-10 items-center gap-2 text-sm">
+                      <input type="checkbox" name="is_primary" defaultChecked={contact.is_primary} className="size-4" />
+                      Ana yetkili
+                    </label>
+                    <SubmitButton variant="secondary" size="sm" className="mb-1">
+                      Kaydet
+                    </SubmitButton>
+                    <Button type="submit" name="intent" value="archive" variant="ghost" size="sm" className="mb-1">
+                      Arşivle
+                    </Button>
+                  </ActionForm>
+                </li>
+              ) : (
+                <li key={contact.id} className="text-sm">
+                  <span className="font-medium text-slate-900">{contact.full_name}</span>
+                  {contact.is_primary ? <Badge className="ml-2 bg-slate-200 text-slate-700">Ana yetkili</Badge> : null}
+                  <p className="text-slate-600">
+                    {[contact.title, contact.phone, contact.email].filter(Boolean).join(" · ") || "—"}
+                  </p>
+                </li>
+              ),
+            )}
+          </ul>
+          {canManage ? (
+            <details className="mt-4 border-t border-slate-200 pt-3">
+              <summary className="cursor-pointer text-sm font-medium text-slate-900">Yetkili ekle</summary>
+              <ActionForm action={addContact} className="mt-3 flex flex-wrap items-end gap-2">
+                <input type="hidden" name="client_id" value={id} />
+                <Field id="new-contact-name" name="full_name" label="Ad soyad" required />
+                <Field id="new-contact-title" name="title" label="Görev" />
+                <Field id="new-contact-email" name="email" label="E-posta" type="email" />
+                <Field id="new-contact-phone" name="phone" label="Telefon" />
+                <label className="flex h-10 items-center gap-2 text-sm">
+                  <input type="checkbox" name="is_primary" className="size-4" />
+                  Ana yetkili
+                </label>
+                <SubmitButton size="sm" className="mb-1">
+                  Ekle
+                </SubmitButton>
+              </ActionForm>
+            </details>
+          ) : null}
+        </Card>
+
+        <Card title="Müşteri bilgisi">
+          {canManage ? (
+            <ActionForm action={updateClientRecord} className="flex flex-col gap-4">
+              <input type="hidden" name="id" value={id} />
+              <ClientFields client={client} types={toOptions(types)} sources={toOptions(sources)} owners={owners} />
+              <div className="flex gap-2">
+                <SubmitButton variant="secondary">Kaydet</SubmitButton>
+                <Button type="submit" name="intent" value="archive" variant="ghost">
+                  Müşteriyi arşivle
+                </Button>
+              </div>
+            </ActionForm>
+          ) : (
+            <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+              <dt className="text-slate-500">Telefon</dt>
+              <dd>{client.phone ?? "—"}</dd>
+              <dt className="text-slate-500">E-posta</dt>
+              <dd>{client.email ?? "—"}</dd>
+              <dt className="text-slate-500">Adres</dt>
+              <dd>{client.address ?? "—"}</dd>
+              <dt className="text-slate-500">Not</dt>
+              <dd className="whitespace-pre-wrap">{client.notes ?? "—"}</dd>
+            </dl>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

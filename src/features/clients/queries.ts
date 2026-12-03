@@ -1,0 +1,161 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+
+export async function listClients(search: string) {
+  const supabase = await createClient();
+  let query = supabase
+    .from("clients")
+    .select(
+      "id, name, legal_name, email, phone, client_types(name), owner:profiles!clients_owner_id_fkey(full_name), client_services(id, archived_at)",
+    )
+    .is("archived_at", null)
+    .order("name")
+    .limit(500);
+  // Arama metni filtre sözdizimini bozmasın diye joker ve ayraçlar temizlenir.
+  const term = search.replace(/[%_,()\\]/g, " ").trim();
+  if (term) query = query.or(`name.ilike.%${term}%,legal_name.ilike.%${term}%`);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data.map((client) => ({
+    id: client.id,
+    name: client.name,
+    legalName: client.legal_name,
+    email: client.email,
+    phone: client.phone,
+    type: client.client_types?.name ?? null,
+    owner: client.owner?.full_name ?? null,
+    serviceCount: client.client_services.filter((s) => !s.archived_at).length,
+  }));
+}
+
+export async function getClient(id: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clients").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function listContacts(clientId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("client_contacts")
+    .select("id, full_name, title, email, phone, is_primary")
+    .eq("client_id", clientId)
+    .is("archived_at", null)
+    .order("is_primary", { ascending: false })
+    .order("full_name");
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// Müşterinin hizmetleri; durum ve bugünkü fiyat görünümlerden eklenir.
+// Fiyatı görme izni olmayan kullanıcıda fiyat alanı boş gelir (veritabanı kuralı).
+export async function listClientServices(clientId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("client_services")
+    .select(
+      "id, name, start_date, end_date, billing_period, period_months, services(name, is_hosting), owner:profiles!client_services_owner_id_fkey(full_name)",
+    )
+    .eq("client_id", clientId)
+    .is("archived_at", null)
+    .order("start_date", { ascending: false });
+  if (error) throw new Error(error.message);
+  if (data.length === 0) return [];
+
+  const ids = data.map((s) => s.id);
+  const [statuses, prices] = await Promise.all([
+    supabase.from("client_service_statuses").select("client_service_id, status").in("client_service_id", ids),
+    supabase
+      .from("client_service_current_prices")
+      .select("client_service_id, amount, currency, account_kind, vat_rate")
+      .in("client_service_id", ids),
+  ]);
+  if (statuses.error) throw new Error(statuses.error.message);
+  if (prices.error) throw new Error(prices.error.message);
+
+  return data.map((service) => ({
+    id: service.id,
+    name: service.name || service.services?.name || "",
+    isHosting: service.services?.is_hosting ?? false,
+    startDate: service.start_date,
+    endDate: service.end_date,
+    billingPeriod: service.billing_period,
+    periodMonths: service.period_months,
+    owner: service.owner?.full_name ?? null,
+    status: statuses.data.find((s) => s.client_service_id === service.id)?.status ?? "active",
+    price: prices.data.find((p) => p.client_service_id === service.id) ?? null,
+  }));
+}
+
+export async function getClientService(id: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("client_services")
+    .select("*, services(name, is_hosting, default_vat_rate), clients(id, name, default_vat_rate)")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const [status, prices, members, pauses, hosting] = await Promise.all([
+    supabase.from("client_service_statuses").select("status").eq("client_service_id", id).maybeSingle(),
+    supabase
+      .from("client_service_prices")
+      .select("id, valid_from, amount, currency, account_kind, vat_rate, amount_includes_vat")
+      .eq("client_service_id", id)
+      .is("archived_at", null)
+      .order("valid_from", { ascending: false }),
+    supabase
+      .from("client_service_members")
+      .select("id, profile_id, profiles!client_service_members_profile_id_fkey(full_name, email)")
+      .eq("client_service_id", id),
+    supabase
+      .from("client_service_pauses")
+      .select("id, paused_from, resumed_on, reason")
+      .eq("client_service_id", id)
+      .is("archived_at", null)
+      .order("paused_from", { ascending: false }),
+    supabase.from("hosting_details").select("*").eq("client_service_id", id).maybeSingle(),
+  ]);
+  for (const result of [status, prices, members, pauses, hosting]) {
+    if (result.error) throw new Error(result.error.message);
+  }
+
+  return {
+    service: data,
+    status: status.data?.status ?? "active",
+    prices: prices.data ?? [],
+    members: (members.data ?? []).map((m) => ({
+      id: m.id,
+      profileId: m.profile_id,
+      name: m.profiles?.full_name || m.profiles?.email || "",
+    })),
+    pauses: pauses.data ?? [],
+    hosting: hosting.data,
+  };
+}
+
+// Form seçenekleri
+export async function listActiveProfiles() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, email")
+    .eq("is_active", true)
+    .is("archived_at", null)
+    .order("full_name");
+  if (error) throw new Error(error.message);
+  return data.map((p) => ({ value: p.id, label: p.full_name || p.email }));
+}
+
+export async function listCatalog() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("services")
+    .select("id, name, default_billing_period, default_vat_rate, is_hosting")
+    .is("archived_at", null)
+    .order("name");
+  if (error) throw new Error(error.message);
+  return data;
+}
