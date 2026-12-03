@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
 import { requireUser } from "@/lib/auth/current-user";
-import { dateOrNull, decimalOrNull, describeDbError, NO_PERMISSION, text, textOrNull, uuidOrNull } from "@/lib/forms";
+import { dateOrNull, decimalOrNull, describeDbError, isUuid, NO_PERMISSION, text, textOrNull, uuidOrNull } from "@/lib/forms";
 import type { TablesInsert } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
 const now = () => new Date().toISOString();
-const PAGES = ["/kasa", "/alacaklar", "/tahsilatlar", "/giderler", "/tedarikciler", "/maaslar"];
+const PAGES = ["/kasa", "/alacaklar", "/tahsilatlar", "/giderler", "/tedarikciler", "/maaslar", "/kapanis"];
 function refresh() {
   for (const page of PAGES) revalidatePath(page);
 }
@@ -246,7 +246,7 @@ export async function voidRecord(_prev: ActionState, formData: FormData): Promis
   const id = uuidOrNull(formData, "id");
   const table = text(formData, "table");
   const reason = text(formData, "void_reason");
-  if (!id || !["payments", "expenses", "other_incomes", "transfers", "vendor_payments", "payroll_payments"].includes(table)) return { error: "Geçersiz istek." };
+  if (!id || !["payments", "expenses", "other_incomes", "transfers", "vendor_payments", "payroll_payments", "profit_payouts"].includes(table)) return { error: "Geçersiz istek." };
   if (!reason) return { error: "İptal nedeni yazın." };
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -555,5 +555,69 @@ export async function payPayroll(_prev: ActionState, formData: FormData): Promis
     .from("payroll_payments")
     .insert({ payroll_entry_id: entryId, account_id: accountId, payment_date: date, amount } as TablesInsert<"payroll_payments">);
   if (error) return { error: describeDbError(error, "Maaş ödenemedi.") };
+  refresh();
+}
+
+// --- Ay kapanışı -------------------------------------------------------------
+
+export async function closePeriod(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const month = text(formData, "month");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Geçersiz ay." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("close_period", { p_month: `${month}-01` });
+  if (error) return { error: describeDbError(error, "Ay kapatılamadı.") };
+  refresh();
+  return { success: "Ay kapatıldı." };
+}
+
+export async function reopenPeriod(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const month = text(formData, "month");
+  const reason = text(formData, "reason");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Geçersiz ay." };
+  if (!reason) return { error: "Yeniden açma nedeni gerekli." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reopen_period", { p_month: `${month}-01`, p_reason: reason });
+  if (error) return { error: describeDbError(error, "Ay yeniden açılamadı.") };
+  refresh();
+  return { success: "Ay yeniden açıldı." };
+}
+
+export async function savePartnerShares(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const month = text(formData, "valid_from");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Başlangıç ayını seçin." };
+  const shares = text(formData, "partner_ids")
+    .split(",")
+    .filter(isUuid)
+    .map((id) => ({ profile_id: id, percent: decimalOrNull(formData, `percent_${id}`) ?? 0 }))
+    .filter((share) => share.percent > 0);
+  if (shares.length === 0) return { error: "En az bir ortağa pay yazın." };
+  // Kuruş hatası olmasın diye toplam yüzde birim üzerinden denetlenir.
+  const total = shares.reduce((sum, share) => sum + Math.round(share.percent * 100), 0);
+  if (total !== 10000) return { error: `Payların toplamı tam 100 olmalı (şu an ${(total / 100).toLocaleString("tr-TR")}).` };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_partner_shares", { p_valid_from: `${month}-01`, p_shares: shares });
+  if (error) return { error: describeDbError(error, "Paylar kaydedilemedi.") };
+  refresh();
+  return { success: "Paylar kaydedildi." };
+}
+
+export async function payProfit(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const distributionId = uuidOrNull(formData, "distribution_id");
+  const accountId = uuidOrNull(formData, "account_id");
+  const date = dateOrNull(formData, "payment_date");
+  const amount = decimalOrNull(formData, "amount");
+  if (!distributionId) return { error: "Geçersiz istek." };
+  if (!accountId) return { error: "Kasa seçin." };
+  if (!date) return { error: "Tarih gerekli." };
+  if (!amount) return { error: "Tutar geçersiz." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profit_payouts")
+    .insert({ profit_distribution_id: distributionId, account_id: accountId, payment_date: date, amount } as TablesInsert<"profit_payouts">);
+  if (error) return { error: describeDbError(error, "Kâr payı ödenemedi.") };
   refresh();
 }

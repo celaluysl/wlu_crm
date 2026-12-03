@@ -18,6 +18,7 @@ const NAV: { href: string; label: string; permission?: string }[] = [
   { href: "/tedarikciler", label: "Tedarikçiler", permission: "finance.view" },
   { href: "/maaslar", label: "Maaşlar", permission: "payroll.view" },
   { href: "/kasa", label: "Kasa", permission: "finance.view" },
+  { href: "/kapanis", label: "Ay kapanışı", permission: "period.close" },
   { href: "/ekip", label: "Ekip" },
   { href: "/ayarlar", label: "Ayarlar", permission: "settings.manage" },
 ];

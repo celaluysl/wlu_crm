@@ -281,3 +281,102 @@ export async function listRecurringExpenses(month: string) {
   const done = new Set((check(posted) ?? []).map((e) => e.recurring_template_id));
   return (check(templates) ?? []).map((template) => ({ ...template, posted: done.has(template.id) }));
 }
+
+// --- Ay kapanışı -------------------------------------------------------------
+
+export type KindTotals = {
+  service_income: number;
+  other_income: number;
+  expenses: number;
+  payroll: number;
+  vendors: number;
+  profit: number;
+  collected: number;
+};
+export type PeriodTotals = { invoiced: KindTotals; uninvoiced: KindTotals };
+export type ClosePreview = {
+  month: string;
+  can_close: boolean;
+  checks: { key: string; ok: boolean; message: string }[];
+  warnings: string[];
+  totals: PeriodTotals;
+  distributions: { profile_id: string; full_name: string; account_kind: string; share_percent: number; amount: number }[];
+};
+
+// Kapanışın kontrolü ve önizlemesi. Hiçbir şey yazmaz.
+export async function getClosePreview(month: string): Promise<{ preview?: ClosePreview; error?: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("preview_period_close", { p_month: `${month}-01` });
+  if (error) return { error: error.message };
+  return { preview: data as unknown as ClosePreview };
+}
+
+// Ayın geçerli kapanışı, payları ve kâr payı ödemeleri; geçersiz kılınmış eski kapanışlar.
+export async function getPeriodClose(month: string) {
+  const supabase = await createClient();
+  const closes = check(
+    await supabase
+      .from("period_closes")
+      .select("id, totals, closed_at, is_valid, invalidated_at, invalidate_reason, closer:profiles!period_closes_closed_by_fkey(full_name, email)")
+      .eq("period_month", `${month}-01`)
+      .order("closed_at", { ascending: false }),
+  ) ?? [];
+  const valid = closes.find((c) => c.is_valid) ?? null;
+  const history = closes.filter((c) => !c.is_valid);
+  if (!valid) return { close: null, distributions: [], payouts: [], history };
+  const distributions = check(
+    await supabase
+      .from("profit_distributions")
+      .select("id, profile_id, account_kind, share_percent, amount, profiles!profit_distributions_profile_id_fkey(full_name, email)")
+      .eq("period_close_id", valid.id)
+      .order("account_kind"),
+  ) ?? [];
+  const ids = distributions.map((d) => d.id);
+  const [balances, payouts] = ids.length
+    ? await Promise.all([
+        supabase.from("profit_distribution_balances").select("profit_distribution_id, paid_amount, remaining_amount").in("profit_distribution_id", ids),
+        supabase
+          .from("profit_payouts")
+          .select("id, profit_distribution_id, payment_date, amount, account_kind, voided_at, void_reason, accounts(name)")
+          .in("profit_distribution_id", ids)
+          .order("payment_date", { ascending: false }),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  const byId = new Map((check(balances) ?? []).map((b) => [b.profit_distribution_id, b]));
+  return {
+    close: { ...valid, totals: valid.totals as unknown as PeriodTotals },
+    distributions: distributions.map((d) => ({
+      ...d,
+      paid: byId.get(d.id)?.paid_amount ?? 0,
+      remaining: byId.get(d.id)?.remaining_amount ?? d.amount,
+    })),
+    payouts: check(payouts) ?? [],
+    history,
+  };
+}
+
+export async function listPartners() {
+  const supabase = await createClient();
+  const rows = check(
+    await supabase
+      .from("partners")
+      .select("profile_id, profiles!partners_profile_id_fkey(full_name, email)")
+      .eq("is_active", true)
+      .is("archived_at", null),
+  ) ?? [];
+  return rows
+    .map((row) => ({ id: row.profile_id, name: row.profiles?.full_name || row.profiles?.email || "" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+}
+
+export async function listPartnerShares() {
+  const supabase = await createClient();
+  return (
+    check(
+      await supabase
+        .from("partner_shares")
+        .select("id, valid_from, profile_id, share_percent")
+        .order("valid_from", { ascending: false }),
+    ) ?? []
+  );
+}
