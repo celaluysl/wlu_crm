@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { assignRole, removeRole, setActive } from "@/features/team/actions";
+import { assignRole, changeEmail, removeRole, setActive } from "@/features/team/actions";
 import { InviteForm, PasswordLinkForm } from "@/features/team/link-forms";
 import { listRoles, listTeam } from "@/features/team/queries";
 import { can, requireUser } from "@/lib/auth/current-user";
@@ -95,6 +95,22 @@ export default async function TeamPage() {
                       <input type="hidden" name="active" value={member.isActive ? "false" : "true"} />
                       <SubmitButton variant={member.isActive ? "danger" : "secondary"} size="sm">
                         {member.isActive ? "Hesabı kapat" : "Hesabı aç"}
+                      </SubmitButton>
+                    </ActionForm>
+                  ) : null}
+                  {canManageTeam ? (
+                    <ActionForm action={changeEmail} className="flex basis-full flex-wrap items-center gap-2 lg:justify-end">
+                      <input type="hidden" name="profile_id" value={member.id} />
+                      <input
+                        name="email"
+                        type="email"
+                        required
+                        placeholder="Yeni e-posta"
+                        aria-label={`${member.fullName || member.email} için yeni e-posta`}
+                        className="h-8 w-56 rounded-md border border-slate-300 bg-white px-2 text-sm"
+                      />
+                      <SubmitButton variant="secondary" size="sm">
+                        E-postayı değiştir
                       </SubmitButton>
                     </ActionForm>
                   ) : null}

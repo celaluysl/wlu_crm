@@ -142,3 +142,23 @@ export async function createPasswordLink(_prev: LinkState, formData: FormData): 
     label: `${profile.full_name || profile.email} için şifre bağlantısı hazır.`,
   };
 }
+
+// Kişinin giriş e-postasını değiştirir. Doğrulama e-postası gönderilmez; yeni adres hemen geçerli olur.
+export async function changeEmail(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  if (!can(user, "team.manage")) return { error: NO_PERMISSION };
+  const profileId = uuid(formData, "profile_id");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!profileId) return { error: "Geçersiz istek." };
+  if (profileId === user.id) return { error: "Kendi e-postanızı buradan değiştiremezsiniz." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Geçerli bir e-posta yazın." };
+
+  const admin = createAdminClient();
+  if (!admin) return { error: NO_KEY };
+  const { error } = await admin.auth.admin.updateUserById(profileId, { email, email_confirm: true });
+  if (error) {
+    return { error: error.code === "email_exists" ? "Bu e-postayla bir hesap zaten var." : "E-posta değiştirilemedi." };
+  }
+  revalidatePath("/ekip");
+  return { success: "E-posta değiştirildi." };
+}

@@ -311,7 +311,18 @@ Kullanıcıya sorulmadan verilen kararlar:
 
 ## 13. Henüz yapılmayanlar
 
-- Zamanlanmış işler: alacak, maaş, hakediş ve tekrarlayan görevlerin ay başında kendiliğinden üretilmesi. Bilerek bırakıldı: üretici fonksiyonlar oturumdaki kişinin iznine bakıyor; zamanlayıcı için bu kapıyı gevşetmek ve borç kayıtlarını kendiliğinden üretmek ayrı bir karar.
-- Süre raporu; bildirimlerin e-postayla gönderilmesi.
-- Arif ve Abdurrahman'ın gerçek e-postaları; sızdırılmış şifre koruması (Supabase panosundan açılır).
+- Ay başında otomatik üretim (alacak, maaş, hakediş, tekrarlayan görev): yazıldı ve yerelde sınandı ama canlıya uygulanmadı; `supabase/taslak/` altında onay bekliyor.
+- Bildirimlerin e-postayla gönderilmesi; rapor gerektiren hizmetlerin işaretlenmesi.
+- Arif ve Abdurrahman'ın gerçek e-postaları (Ekip sayfasındaki "E-postayı değiştir" ile girilir); sızdırılmış şifre koruması (Supabase panosundan açılır).
 - Dalın `main` ile birleştirilmesi ve canlıya alma.
+
+## 14. Veri aktarımı (4 Aralık 2026)
+
+Eski sistemden (ayrı Supabase projesi, yalnızca okundu) bir kez aktarıldı: 20 müşteri ve yetkilileri, 15 hizmet türü, 29 müşteri hizmeti ve fiyatları, 20 hosting kaydı. Geçmiş para hareketleri, görevler ve teklifler aktarılmadı.
+
+- Müşterisi olmayan 13 hosting kaydı için alan adını taşıyan müşteri açıldı (kullanıcı kararı). Hosting yıllık ve faturasız yazıldı (kullanıcı kararı); başlangıç tarihi yenileme ayına denk gelir.
+- Hizmetin adı alan adıdır; türü (SEO, reklam) hizmet kataloğundan gelir ve adın yanında gösterilir.
+- KDV oranları fiyat satırında korundu; Üsküdar Üniversitesi (%2) ve Rocs Homes (%0) için oran müşteri kartına da yazıldı.
+- Eski sistemde "beklemede" olan ve bitiş tarihi olmayan tek hizmet (Protek Zaman reklam) 1 Aralık 2026'dan itibaren durdurulmuş yazıldı.
+- "Tutarı her ay değişen" hizmet (Terra Medya komisyon) aylık sabit tutarla yazıldı; tutar alacak üzerinde elle düzeltilir.
+- Eski sistemdeki ekip üyesi hizmetin sorumlusu ve ekibi olarak yazıldı.
