@@ -259,3 +259,19 @@ Her bölümde `görme` ve `yönetme` ayrıdır. Para tarafında ek anahtarlar:
 5. **Muhasebeci faturasız kayıtları görmez** (yalnızca ortaklar). Muhasebeci eklendiğinde yeniden sorulacak.
 
 Açık kalan tasarım kararı yok.
+
+## 10. Aşama 3 uygulama notları (4 Aralık 2026)
+
+Kuruldu: `accounts`, `periods`, `ledger_entries`, `transfers`, `receivables`, `invoices`, `invoice_receivables`, `payments`, `payment_allocations`, `collection_activities`, `expense_categories`, `expenses`, `other_incomes`. Tedarikçi, maaş ve tekrarlayan gider tabloları ile ay kapanışı sonraki adımdır.
+
+Kullanıcıya sorulmadan verilen kararlar. Yanlışsa değiştirilir; hiçbiri veri kaybettirmez.
+
+1. **Alacak üretimi.** Aylık hizmet her ay, yıllık hizmet başlangıç ayının yıl dönümünde, özel dönemli hizmet N ayda bir, tek seferlik hizmet yalnızca başladığı ay alacak üretir. İlk ay için gün hesabı (kıst) yapılmaz; tam tutar yazılır.
+2. **Vade.** Üretilen alacağın vadesi dönemin ilk günüdür; sonradan değiştirilebilir.
+3. **Durdurma.** Yalnızca ayın tamamında durdurulmuş hizmete alacak üretilmez. Ay içinde kısmen durdurulan hizmet tam tutarla alacak üretir.
+4. **Tahsilat eşleştirme.** Girilen tahsilat, müşterinin aynı hesap türündeki açık alacaklarına vadesi en eski olandan başlayarak kendiliğinden sayılır. Artan kısım müşterinin alacak bakiyesi olarak görünür.
+5. **Düzeltme.** Tahsilat, gider, gelir ve transferin tutarı, tarihi ve kasası sonradan değiştirilemez. Hata, kayıt iptal edilip yeniden girilerek düzeltilir; iptal deftere ters satır düşer. Ters satır, özgün kaydın ayı açıksa aynı tarihe, kapalıysa bugüne yazılır.
+6. **Fatura.** Fatura numarası dışarıda kesilen e-faturanın numarasıdır; sistem numara üretmez. Tutar bağlı alacaklardan gelir. Bir alacak en fazla bir faturaya bağlanır.
+7. **Hesap türü çevirme.** Faturalı alacak faturasıza çevrilince KDV kalkar, KDV'siz tutar aynı kalır. Faturasızdan faturalıya çevrilince müşterinin özel oranı, yoksa hizmetin katalog oranı uygulanır.
+8. **Gider.** Kasadan çıkan tutarla (KDV dahil) girilir; içindeki KDV isteğe bağlı ayrı yazılır. Giderin müşteriye ya da hizmete bağlanması henüz yok.
+9. **Yönetici** para kayıtlarını görür ama giremez; **satış** rolü para kayıtlarını hiç görmez.

@@ -12,6 +12,10 @@ const NAV: { href: string; label: string; permission?: string }[] = [
   { href: "/satis", label: "Satış", permission: "sales.view" },
   { href: "/teklifler", label: "Teklifler", permission: "sales.view" },
   { href: "/proformalar", label: "Proformalar", permission: "sales.view" },
+  { href: "/alacaklar", label: "Alacaklar", permission: "finance.view" },
+  { href: "/tahsilatlar", label: "Tahsilatlar", permission: "finance.view" },
+  { href: "/giderler", label: "Gider ve gelir", permission: "finance.view" },
+  { href: "/kasa", label: "Kasa", permission: "finance.view" },
   { href: "/ekip", label: "Ekip" },
   { href: "/ayarlar", label: "Ayarlar", permission: "settings.manage" },
 ];
