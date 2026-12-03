@@ -75,7 +75,8 @@ select t.satir('authenticated yalnızca izin verilen fonksiyonları çağırabil
       'private.is_active_user', 'private.has_permission', 'private.is_service_member',
       'private.is_client_member', 'public.convert_offer',
       'public.generate_receivables', 'public.convert_receivable_kind',
-      'private.account_balance', 'public.generate_vendor_accruals', 'public.generate_payroll')$$);
+      'private.account_balance', 'public.generate_vendor_accruals', 'public.generate_payroll',
+      'public.preview_period_close', 'public.close_period', 'public.reopen_period', 'public.set_partner_shares')$$);
 select t.satir('anon hiçbir fonksiyonu çağıramaz', 0, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')$$);

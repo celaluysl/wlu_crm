@@ -1873,6 +1873,52 @@ export type Database = {
           },
         ]
       }
+      partner_shares: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          profile_id: string
+          share_percent: number
+          updated_at: string
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          profile_id: string
+          share_percent: number
+          updated_at?: string
+          valid_from: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          profile_id?: string
+          share_percent?: number
+          updated_at?: string
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_shares_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_shares_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       partners: {
         Row: {
           archived_at: string | null
@@ -2207,6 +2253,74 @@ export type Database = {
           },
         ]
       }
+      period_closes: {
+        Row: {
+          closed_at: string
+          closed_by: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          invalidate_reason: string | null
+          invalidated_at: string | null
+          invalidated_by: string | null
+          is_valid: boolean
+          period_month: string
+          totals: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invalidate_reason?: string | null
+          invalidated_at?: string | null
+          invalidated_by?: string | null
+          is_valid?: boolean
+          period_month: string
+          totals: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invalidate_reason?: string | null
+          invalidated_at?: string | null
+          invalidated_by?: string | null
+          is_valid?: boolean
+          period_month?: string
+          totals?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "period_closes_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "period_closes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "period_closes_invalidated_by_fkey"
+            columns: ["invalidated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       periods: {
         Row: {
           closed_at: string | null
@@ -2370,6 +2484,150 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profit_distributions: {
+        Row: {
+          account_kind: string
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          period_close_id: string
+          period_month: string
+          profile_id: string
+          share_percent: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_kind: string
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period_close_id: string
+          period_month: string
+          profile_id: string
+          share_percent: number
+          updated_at?: string
+        }
+        Update: {
+          account_kind?: string
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          period_close_id?: string
+          period_month?: string
+          profile_id?: string
+          share_percent?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profit_distributions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profit_distributions_period_close_id_fkey"
+            columns: ["period_close_id"]
+            isOneToOne: false
+            referencedRelation: "period_closes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profit_distributions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profit_payouts: {
+        Row: {
+          account_id: string
+          account_kind: string
+          amount: number
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          payment_date: string
+          profit_distribution_id: string
+          updated_at: string
+          void_reason: string | null
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          account_kind: string
+          amount: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          payment_date: string
+          profit_distribution_id: string
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          account_kind?: string
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          payment_date?: string
+          profit_distribution_id?: string
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profit_payouts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "profit_payouts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profit_payouts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profit_payouts_profit_distribution_id_fkey"
+            columns: ["profit_distribution_id"]
+            isOneToOne: false
+            referencedRelation: "profit_distribution_balances"
+            referencedColumns: ["profit_distribution_id"]
+          },
+          {
+            foreignKeyName: "profit_payouts_profit_distribution_id_fkey"
+            columns: ["profit_distribution_id"]
+            isOneToOne: false
+            referencedRelation: "profit_distributions"
             referencedColumns: ["id"]
           },
         ]
@@ -3459,6 +3717,15 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      profit_distribution_balances: {
+        Row: {
+          paid_amount: number | null
+          profit_distribution_id: string | null
+          remaining_amount: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       receivable_balances: {
         Row: {
           allocated_amount: number | null
@@ -3482,6 +3749,7 @@ export type Database = {
       }
     }
     Functions: {
+      close_period: { Args: { p_month: string }; Returns: Json }
       convert_offer: {
         Args: {
           p_offer_id: string
@@ -3497,6 +3765,15 @@ export type Database = {
       generate_payroll: { Args: { p_month: string }; Returns: Json }
       generate_receivables: { Args: { p_month: string }; Returns: Json }
       generate_vendor_accruals: { Args: { p_month: string }; Returns: Json }
+      preview_period_close: { Args: { p_month: string }; Returns: Json }
+      reopen_period: {
+        Args: { p_month: string; p_reason: string }
+        Returns: undefined
+      }
+      set_partner_shares: {
+        Args: { p_shares: Json; p_valid_from: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
