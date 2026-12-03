@@ -17,6 +17,9 @@ import {
   listClientServices,
   listContacts,
 } from "@/features/clients/queries";
+import { FilesCard } from "@/features/files/files-card";
+import { TASK_STATUS } from "@/features/tasks/labels";
+import { listClientTasks } from "@/features/tasks/queries";
 import { BILLING_PERIODS } from "@/features/settings/lists";
 import { listItems } from "@/features/settings/queries";
 import { can, requireUser } from "@/lib/auth/current-user";
@@ -36,13 +39,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const canPrice = can(user, "prices.manage");
   const canUninvoiced = can(user, "finance.uninvoiced");
 
-  const [contacts, services, types, sources, owners, catalog] = await Promise.all([
+  const [contacts, services, types, sources, owners, catalog, tasks] = await Promise.all([
     listContacts(id),
     listClientServices(id),
     listItems("client_types"),
     listItems("client_sources"),
     listActiveProfiles(),
     canManage ? listCatalog() : Promise.resolve([]),
+    listClientTasks(id),
   ]);
   const toOptions = (items: { id: string; name: string }[]) => items.map((i) => ({ value: i.id, label: i.name }));
 
@@ -172,6 +176,35 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           ) : null}
         </Card>
 
+        <Card
+          title={`Açık görevler (${tasks.length})`}
+          aside={
+            <Link href="/gorevler?kapsam=hepsi" className="text-xs text-slate-500 hover:text-slate-900">
+              Görev panosu →
+            </Link>
+          }
+        >
+          {tasks.length === 0 ? <Empty>Bu müşteri için açık görev yok.</Empty> : null}
+          <ul className="divide-y divide-slate-200 text-sm">
+            {tasks.map((task) => (
+              <li key={task.id}>
+                <Link href={`/gorevler/${task.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 hover:bg-slate-50">
+                  <span>
+                    <span className="font-medium text-slate-900">{task.title}</span>
+                    {task.assignees.length > 0 ? <span className="block text-xs text-slate-500">{task.assignees.join(", ")}</span> : null}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-xs">
+                    <Badge className={TASK_STATUS[task.status]?.className}>{TASK_STATUS[task.status]?.label}</Badge>
+                    {task.dueDate ? (
+                      <span className={task.dueDate < today() ? "font-medium text-rose-700" : "text-slate-500"}>{formatDate(task.dueDate)}</span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
         <Card title={`Yetkililer (${contacts.length})`}>
           {contacts.length === 0 ? <Empty>Yetkili eklenmemiş.</Empty> : null}
           <ul className="flex flex-col gap-3">
@@ -228,6 +261,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </details>
           ) : null}
         </Card>
+
+        <FilesCard user={user} entityTable="clients" entityId={id} />
 
         <Card title="Müşteri bilgisi">
           {canManage ? (

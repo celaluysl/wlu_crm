@@ -101,7 +101,7 @@ export default async function PeriodClosePage({ searchParams }: { searchParams: 
     <>
       <PageHeader
         title="Ay kapanışı"
-        description="Kâr, ayın alacaklarından ayın giderleri, maaşları ve tedarikçi hakedişleri düşülerek hesaplanır."
+        description="Kâr, ay içinde tahsil edilen paradan ayın giderleri, maaşları ve tedarikçi hakedişleri düşülerek hesaplanır."
       />
       <MonthNav path="/kapanis" month={month} closed={closed} />
 

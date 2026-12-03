@@ -55,7 +55,7 @@ Uygulama notları (`supabase/migrations/20261202221331_temel.sql`):
 - Bildirimler, belge sayaçları ve otomatik iş kayıtları işlem kaydına düşmez.
 - Rol ve izin eşleştirmeleri (`role_permissions`, `profile_roles`) arşivlenmez, silinir; silme işlem kaydına düşer.
 - `activity_logs` ve `files` satırı bir izin anahtarı taşıyabilir (`required_permission`); doluysa satırı yalnızca o izne sahip olanlar görür. Faturasız kayıtların işlem kaydı ve dosyaları böyle gizlenecek.
-- Dosyanın kendisi için Storage kovası ve indirme kuralı henüz kurulmadı; dosya yükleme ekranıyla birlikte gelecek.
+- Dosyanın kendisi özel `files` kovasında durur (en çok 20 MB). Depodaki nesneyi yalnızca `files` satırını görebilen kişi okur; indirme bir dakikalık imzalı adresle yapılır. Depodan silme ve üzerine yazma kuralı yoktur: dosya kaldırılınca kaydı arşivlenir ve indirilemez olur. Göreve bağlı dosyayı yalnızca görevi görebilen kişi görür. Şimdilik müşteriye ve göreve dosya bağlanabiliyor.
 - Bu aşamanın izin anahtarları: `team.manage`, `roles.manage`, `users.reset_password`, `partners.manage`, `settings.manage`, `activity.view`, `system.view`, `files.view`, `files.manage`.
 
 ## 3. Müşteri ve hizmet (Aşama 2)
@@ -307,11 +307,11 @@ Kullanıcıya sorulmadan verilen kararlar:
 5. **Tekrarlayan görev.** Şablon ayda bir görev üretir (ayın 1–28. günü). Üretim düğmeyle yapılır, aynı ay için ikinci kez üretmez. Zamanlanmış otomatik üretim henüz yok.
 6. **Rapor.** Bir hizmetin bir ay için tek rapor kaydı olur: bekliyor, hazırlanıyor, gönderildi. Hangi hizmetin rapor gerektirdiği sistemde işaretli değil; rapor kaydı elle açılır.
 7. **Süre.** Kişi yalnızca kendi süresini yazar ve görür; `tasks.view` izni olan hepsini görür. Süre kaydı silinmez, kaldırılınca arşivlenir.
-8. **Bildirim.** Bir kişiye görev verilince `notifications` tablosuna kayıt düşer. Bildirimleri gösteren ekran henüz yok.
+8. **Bildirim.** Bir kişiye görev verilince `notifications` tablosuna kayıt düşer; "Bildirimler" sayfasında görünür, menüde okunmamış sayısı çıkar.
 
 ## 13. Henüz yapılmayanlar
 
-- Bildirim ekranı ve zamanlanmış işler (alacak, maaş, hakediş ve tekrarlayan görevlerin ay başında kendiliğinden üretilmesi).
-- Dosya yükleme (depolama alanı), müşteri sayfasında görev listesi, süre raporu.
+- Zamanlanmış işler: alacak, maaş, hakediş ve tekrarlayan görevlerin ay başında kendiliğinden üretilmesi. Bilerek bırakıldı: üretici fonksiyonlar oturumdaki kişinin iznine bakıyor; zamanlayıcı için bu kapıyı gevşetmek ve borç kayıtlarını kendiliğinden üretmek ayrı bir karar.
+- Süre raporu; bildirimlerin e-postayla gönderilmesi.
 - Arif ve Abdurrahman'ın gerçek e-postaları; sızdırılmış şifre koruması (Supabase panosundan açılır).
 - Dalın `main` ile birleştirilmesi ve canlıya alma.

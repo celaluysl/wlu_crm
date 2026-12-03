@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { NavLink } from "@/components/layout/nav-link";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
+import { countUnreadNotifications } from "@/features/notifications/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 // Menü. İzin isteyen bölümler eklendikçe `permission` alanı doldurulur.
 const NAV: { href: string; label: string; permission?: string }[] = [
   { href: "/", label: "Pano" },
+  { href: "/bildirimler", label: "Bildirimler" },
   { href: "/gorevler", label: "Görevler" },
   { href: "/raporlar", label: "Raporlar" },
   { href: "/musteriler", label: "Müşteriler" },
@@ -39,6 +41,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
   if (result.status === "signed-out") redirect("/giris");
   if (result.status === "closed") return <ClosedAccount />;
   const { user } = result;
+  const unread = await countUnreadNotifications();
   const items = NAV.filter((item) => !item.permission || user.permissions.includes(item.permission));
 
   return (
@@ -49,6 +52,9 @@ async function AppShell({ children }: { children: React.ReactNode }) {
           {items.map((item) => (
             <NavLink key={item.href} href={item.href}>
               {item.label}
+              {item.href === "/bildirimler" && unread > 0 ? (
+                <span className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">{unread}</span>
+              ) : null}
             </NavLink>
           ))}
         </nav>

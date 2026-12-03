@@ -152,3 +152,25 @@ export async function listReports(month: string) {
     }))
     .sort((a, b) => a.client.localeCompare(b.client, "tr"));
 }
+
+// Bir müşterinin açık görevleri (müşteri sayfası için).
+export async function listClientTasks(clientId: string) {
+  const supabase = await createClient();
+  const rows = check(
+    await supabase
+      .from("tasks")
+      .select("id, title, status, priority, due_date, task_assignees(profiles!task_assignees_profile_id_fkey(full_name, email))")
+      .eq("client_id", clientId)
+      .is("archived_at", null)
+      .not("status", "in", "(done,cancelled)")
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .limit(50),
+  ) ?? [];
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    status: row.status,
+    dueDate: row.due_date,
+    assignees: row.task_assignees.map((a) => personName(a.profiles)).filter(Boolean),
+  }));
+}

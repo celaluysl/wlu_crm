@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TextAreaField } from "@/components/ui/textarea-field";
+import { FilesCard } from "@/features/files/files-card";
 import { listActiveProfiles } from "@/features/clients/queries";
 import {
   addAssignee,
@@ -154,6 +155,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               </div>
             </ActionForm>
           </Card>
+
+          <FilesCard user={user} entityTable="tasks" entityId={task.id} />
 
           <Card title="Görevi düzenle">
             <ActionForm action={updateTask} className="grid gap-3 sm:grid-cols-2">
