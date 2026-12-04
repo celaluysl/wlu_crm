@@ -167,7 +167,7 @@ export async function listAllServices() {
   const { data, error } = await supabase
     .from("client_services")
     .select(
-      "id, client_id, name, start_date, end_date, billing_period, period_months, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(domain, renewal_date, notes)",
+      "id, client_id, name, start_date, end_date, billing_period, period_months, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(id, domain, renewal_date, notes)",
     )
     .is("archived_at", null)
     .limit(2000);
@@ -198,6 +198,7 @@ export async function listAllServices() {
         owner: row.owner?.full_name ?? null,
         status: statusById.get(row.id) ?? "active",
         price: priceById.get(row.id) ?? null,
+        hostingId: hosting?.id ?? null,
         domain: hosting?.domain ?? null,
         renewalDate: hosting?.renewal_date ?? null,
         hostingNotes: hosting?.notes ?? null,

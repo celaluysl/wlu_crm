@@ -326,3 +326,9 @@ Eski sistemden (ayrı Supabase projesi, yalnızca okundu) bir kez aktarıldı: 2
 - Eski sistemde "beklemede" olan ve bitiş tarihi olmayan tek hizmet (Protek Zaman reklam) 1 Aralık 2026'dan itibaren durdurulmuş yazıldı.
 - "Tutarı her ay değişen" hizmet (Terra Medya komisyon) aylık sabit tutarla yazıldı; tutar alacak üzerinde elle düzeltilir.
 - Eski sistemdeki ekip üyesi hizmetin sorumlusu ve ekibi olarak yazıldı.
+
+## 15. Hizmetler ve Hosting sayfaları
+
+- Menüde ayrı bir "Hizmetler" bölümü vardır: Tüm hizmetler, süren hizmeti olan her tür (SEO, reklam…) ve Hosting ayrı satırlardır. Satırlar veriden üretilir; elle tutulmaz.
+- Hizmetler sayfası bütün müşterilerin hizmetlerini türe göre listeler; fiyatı yalnızca görme izni olan görür (veritabanı kuralı).
+- Hosting sayfası kayıtları yenileme tarihine göre sıralar. "Yenilendi" tarihi bir yıl ileri alır; para kaydı açmaz. Hosting alacağı, öteki hizmetler gibi alacak üretimiyle (yıllık, başlangıç ayında) oluşur.

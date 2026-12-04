@@ -366,4 +366,29 @@ export async function saveHosting(_prev: ActionState, formData: FormData): Promi
     : await supabase.from("hosting_details").insert({ client_service_id: target.serviceId, ...values });
   if (error) return { error: describeDbError(error, "Hosting bilgisi kaydedilemedi.") };
   revalidatePath(target.path);
+  revalidatePath("/hosting");
+}
+
+// Yenileme tarihini bir yıl ileri alır. Tarih veritabanından okunur; istemciden alınmaz.
+export async function renewHosting(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  if (!id) return { error: "Geçersiz istek." };
+  const supabase = await createClient();
+  const { data: row, error: readError } = await supabase.from("hosting_details").select("renewal_date").eq("id", id).maybeSingle();
+  if (readError) return { error: describeDbError(readError, "Hosting kaydı okunamadı.") };
+  if (!row?.renewal_date) return { error: "Önce yenileme tarihi girin." };
+  const [year, rest] = [Number(row.renewal_date.slice(0, 4)), row.renewal_date.slice(4)];
+  // 29 Şubat bir sonraki yıl 28 Şubat olur.
+  const next = `${year + 1}${rest === "-02-29" ? "-02-28" : rest}`;
+  const { data: updated, error } = await supabase
+    .from("hosting_details")
+    .update({ renewal_date: next })
+    .eq("id", id)
+    .eq("renewal_date", row.renewal_date)
+    .select("id");
+  if (error) return { error: describeDbError(error, "Yenileme tarihi değiştirilemedi.") };
+  if (!updated?.length) return { error: "Yenileme tarihi değiştirilemedi; izniniz olmayabilir." };
+  revalidatePath("/hosting");
+  return { success: "Yenileme tarihi bir yıl ileri alındı." };
 }

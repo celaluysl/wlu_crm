@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, Empty } from "@/components/ui/card";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { renewHosting } from "@/features/clients/actions";
 import { listAllServices } from "@/features/clients/queries";
 import { requireUser } from "@/lib/auth/current-user";
 import { formatDate, formatMoney, today } from "@/lib/format";
@@ -23,7 +26,7 @@ export default async function HostingPage() {
     <>
       <PageHeader
         title="Hosting"
-        description="Hosting kayıtları, yenileme tarihine göre. Yeni hosting, müşteri sayfasından hosting hizmeti eklenerek açılır."
+        description="Hosting kayıtları, yenileme tarihine göre. Yenilenen kaydın tarihi “Yenilendi” ile bir yıl ileri alınır. Yeni hosting, müşteri sayfasından hosting hizmeti eklenerek açılır."
       />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
@@ -42,14 +45,17 @@ export default async function HostingPage() {
       <Card title={`Hosting kayıtları (${rows.length})`}>
         {rows.length === 0 ? <Empty>Hosting kaydı yok.</Empty> : null}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="border-b border-slate-200 text-xs text-slate-600">
               <tr>
                 <th className="py-2 pr-3 font-medium">Alan adı</th>
                 <th className="py-2 pr-3 font-medium">Müşteri</th>
                 <th className="py-2 pr-3 font-medium">Yenileme</th>
                 <th className="py-2 pr-3 font-medium">Not</th>
-                <th className="py-2 text-right font-medium">Yıllık ücret</th>
+                <th className="py-2 pr-3 text-right font-medium">Yıllık ücret</th>
+                <th className="py-2 font-medium">
+                  <span className="sr-only">İşlem</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -77,7 +83,17 @@ export default async function HostingPage() {
                       {near ? <Badge className="ml-2 bg-amber-100 text-amber-800">Yakında</Badge> : null}
                     </td>
                     <td className="py-2 pr-3 text-xs text-slate-500">{row.hostingNotes}</td>
-                    <td className="py-2 text-right tabular-nums">{row.price ? formatMoney(row.price.amount ?? 0) : "—"}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">{row.price ? formatMoney(row.price.amount ?? 0) : "—"}</td>
+                    <td className="py-2 text-right">
+                      {row.hostingId && row.renewalDate ? (
+                        <ActionForm action={renewHosting} className="inline-flex flex-col items-end">
+                          <input type="hidden" name="id" value={row.hostingId} />
+                          <SubmitButton variant="secondary" size="sm">
+                            Yenilendi (+1 yıl)
+                          </SubmitButton>
+                        </ActionForm>
+                      ) : null}
+                    </td>
                   </tr>
                 );
               })}
