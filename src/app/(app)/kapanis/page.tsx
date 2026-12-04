@@ -15,6 +15,8 @@ import {
   listAccounts,
   listPartners,
   listPartnerShares,
+  listPayroll,
+  listReceivables,
   type PeriodTotals,
 } from "@/features/finance/queries";
 import { VoidForm } from "@/features/finance/void-form";
@@ -33,7 +35,8 @@ const ROWS: { key: keyof PeriodTotals["invoiced"]; label: string; sign: 1 | -1 }
 
 function TotalsTable({ totals }: { totals: PeriodTotals }) {
   const cell = "px-3 py-1.5 text-right tabular-nums";
-  const sum = (key: keyof PeriodTotals["invoiced"]) => Number(totals.invoiced[key]) + Number(totals.uninvoiced[key]);
+  const sum = (key: keyof PeriodTotals["invoiced"]) => Number(totals.invoiced[key] ?? 0) + Number(totals.uninvoiced[key] ?? 0);
+  const hasTarget = sum("target") > 0;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -60,6 +63,33 @@ function TotalsTable({ totals }: { totals: PeriodTotals }) {
             <td className={cell}>{formatMoney(Number(totals.uninvoiced.profit))}</td>
             <td className={cell}>{formatMoney(sum("profit"))}</td>
           </tr>
+          {hasTarget ? (
+            <>
+              <tr className="border-b border-slate-100">
+                <td className="px-3 py-1.5 text-slate-700">
+                  Kasada bırakılan (kasa hedefini tamamlamak için)
+                  <span className="block text-xs text-slate-500">
+                    Hedef {formatMoney(sum("target"))} · ay sonu kasa {formatMoney(sum("cash_end"))} · ödenmemiş borç{" "}
+                    {formatMoney(sum("owed"))}
+                  </span>
+                </td>
+                <td className={cell}>{formatMoney(-Number(totals.invoiced.reserve ?? 0) || 0)}</td>
+                <td className={cell}>{formatMoney(-Number(totals.uninvoiced.reserve ?? 0) || 0)}</td>
+                <td className={cell}>{formatMoney(-sum("reserve") || 0)}</td>
+              </tr>
+              <tr className="border-b border-slate-200 font-semibold text-slate-900">
+                <td className="px-3 py-2">Ortaklara bölünecek</td>
+                <td className={cell}>{formatMoney(Number(totals.invoiced.distributable ?? totals.invoiced.profit))}</td>
+                <td className={cell}>{formatMoney(Number(totals.uninvoiced.distributable ?? totals.uninvoiced.profit))}</td>
+                <td className={cell}>
+                  {formatMoney(
+                    Number(totals.invoiced.distributable ?? totals.invoiced.profit) +
+                      Number(totals.uninvoiced.distributable ?? totals.uninvoiced.profit),
+                  )}
+                </td>
+              </tr>
+            </>
+          ) : null}
           <tr className="text-xs text-slate-500">
             <td className="px-3 py-1.5">Bilgi: ayın alacakları (tahsil edilmeyen kâra sayılmaz)</td>
             <td className={cell}>{formatMoney(Number(totals.invoiced.billed))}</td>
@@ -69,6 +99,39 @@ function TotalsTable({ totals }: { totals: PeriodTotals }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+// Ortağın o aydan alacağı: maaşı ve kâr payı birlikte.
+function PartnerDues({ rows }: { rows: { id: string; name: string; salary: number; share: number }[] }) {
+  if (rows.length === 0) return null;
+  const cell = "px-3 py-1.5 text-right tabular-nums";
+  return (
+    <Card title="Ortakların bu aydan alacağı">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-xs text-slate-500">
+              <th className="px-3 py-1.5 text-left font-medium">Ortak</th>
+              <th className={`${cell} font-medium`}>Maaş</th>
+              <th className={`${cell} font-medium`}>Kâr payı</th>
+              <th className={`${cell} font-medium`}>Toplam</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td className="px-3 py-1.5 text-slate-800">{row.name}</td>
+                <td className={cell}>{formatMoney(row.salary)}</td>
+                <td className={cell}>{formatMoney(row.share)}</td>
+                <td className={`${cell} font-semibold`}>{formatMoney(row.salary + Math.max(row.share, 0))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">Maaş, ayın maaş borcudur; ödemesi Maaşlar sayfasından yapılır. Eksi kâr payı ödenmez.</p>
+    </Card>
   );
 }
 
@@ -84,13 +147,37 @@ export default async function PeriodClosePage({ searchParams }: { searchParams: 
   }
   const month = monthParam((await searchParams).ay, today());
   const closed = await isMonthClosed(month);
-  const [result, preview, accounts, partners, shares] = await Promise.all([
+  const [result, preview, accounts, partners, shares, payroll, receivables] = await Promise.all([
     getPeriodClose(month),
     closed ? Promise.resolve(null) : getClosePreview(month),
     listAccounts(),
     listPartners(),
     listPartnerShares(),
+    can(user, "payroll.view") ? listPayroll(month) : Promise.resolve([]),
+    listReceivables(month),
   ]);
+  const monthStart = `${month}-01`;
+  const shareOf = new Map<string, number>();
+  const shareSource = closed
+    ? result.distributions.map((d) => ({ id: d.profile_id, amount: Number(d.amount) }))
+    : (preview?.preview?.distributions ?? []).map((d) => ({ id: d.profile_id, amount: Number(d.amount) }));
+  for (const item of shareSource) shareOf.set(item.id, (shareOf.get(item.id) ?? 0) + item.amount);
+  const dues = partners
+    .map((partner) => ({
+      id: partner.id,
+      name: partner.name,
+      salary: payroll
+        .filter((p) => p.profile_id === partner.id && p.period_month === monthStart && p.status !== "cancelled")
+        .reduce((sum, p) => sum + p.amount, 0),
+      share: shareOf.get(partner.id) ?? 0,
+    }))
+    .filter((row) => row.salary !== 0 || row.share !== 0);
+  const openReceivables = receivables.filter((r) => r.status !== "paid" && r.status !== "cancelled");
+  const openThisMonth = openReceivables.filter((r) => r.periodMonth === monthStart);
+  const carried = openReceivables.filter((r) => r.periodMonth !== monthStart);
+  const totalsNow = closed ? result.close?.totals : preview?.preview?.totals;
+  const both = (key: keyof PeriodTotals["invoiced"]) =>
+    totalsNow ? Number(totalsNow.invoiced[key] ?? 0) + Number(totalsNow.uninvoiced[key] ?? 0) : 0;
   const accountsOf = (kind: string) =>
     accounts.filter((a) => a.is_active && a.account_kind === kind).map((a) => ({ value: a.id, label: a.name }));
   const partnerName = (id: string) => partners.find((p) => p.id === id)?.name ?? "—";
@@ -101,9 +188,42 @@ export default async function PeriodClosePage({ searchParams }: { searchParams: 
     <>
       <PageHeader
         title="Ay kapanışı"
-        description="Kâr, ay içinde tahsil edilen paradan ayın giderleri, maaşları ve tedarikçi hakedişleri düşülerek hesaplanır."
+        description="Kâr, ay içinde tahsil edilen paradan ayın giderleri, maaşları ve tedarikçi hakedişleri düşülerek hesaplanır. Kasa hedefi varsa önce kasa tamamlanır, kalan ortaklara bölünür."
       />
       <MonthNav path="/kapanis" month={month} closed={closed} />
+
+      {totalsNow ? (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: "Toplam gelen para", value: formatMoney(both("service_income") + both("other_income")), alert: false },
+            { label: "Gider, maaş ve tedarikçi", value: formatMoney(both("expenses") + both("payroll") + both("vendors")), alert: false },
+            { label: "Ay sonu net", value: formatMoney(both("profit")), alert: both("profit") < 0 },
+            {
+              label: "Ortaklara bölünecek",
+              value: formatMoney(
+                Number(totalsNow.invoiced.distributable ?? totalsNow.invoiced.profit) +
+                  Number(totalsNow.uninvoiced.distributable ?? totalsNow.uninvoiced.profit),
+              ),
+              alert: false,
+            },
+            {
+              label: `Ödemesi gelmeyen müşteri (${new Set(openThisMonth.map((r) => r.clientId)).size})`,
+              value: formatMoney(openThisMonth.reduce((sum, r) => sum + r.remaining, 0)),
+              alert: openThisMonth.length > 0,
+            },
+            {
+              label: "Geçmiş aylardan kalan alacak",
+              value: formatMoney(carried.reduce((sum, r) => sum + r.remaining, 0)),
+              alert: carried.length > 0,
+            },
+          ].map((tile) => (
+            <div key={tile.label} className="rounded-lg border border-slate-200 px-4 py-3">
+              <p className="text-xs text-slate-500">{tile.label}</p>
+              <p className={`mt-1 text-lg font-semibold tabular-nums ${tile.alert ? "text-rose-700" : "text-slate-900"}`}>{tile.value}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-6">
         {closed && result.close ? (
@@ -114,6 +234,8 @@ export default async function PeriodClosePage({ searchParams }: { searchParams: 
               </p>
               <TotalsTable totals={result.close.totals} />
             </Card>
+
+            <PartnerDues rows={dues} />
 
             <Card title="Kâr payları">
               <ul className="divide-y divide-slate-200 text-sm">
@@ -224,6 +346,7 @@ export default async function PeriodClosePage({ searchParams }: { searchParams: 
                 )}
               </div>
             </Card>
+            <PartnerDues rows={dues} />
           </>
         ) : (
           <Empty>{preview?.error ?? "Önizleme hazırlanamadı."}</Empty>

@@ -320,6 +320,8 @@ Kullanıcıya sorulmadan verilen kararlar:
 
 Eski sistemden (ayrı Supabase projesi, yalnızca okundu) bir kez aktarıldı: 20 müşteri ve yetkilileri, 15 hizmet türü, 29 müşteri hizmeti ve fiyatları, 20 hosting kaydı. Geçmiş para hareketleri, görevler ve teklifler aktarılmadı.
 
+**Kullanıcı kararı (5 Aralık 2026):** eski sistemdeki para kayıtları (Ağustos–Eylül 2026 tahsilat, gider, maaş) aktarılmayacak. Yeni sistem 2027'de temiz başlar; eski kayıtlar eski sistemde kalır.
+
 - Müşterisi olmayan 13 hosting kaydı için alan adını taşıyan müşteri açıldı (kullanıcı kararı). Hosting yıllık ve faturasız yazıldı (kullanıcı kararı); başlangıç tarihi yenileme ayına denk gelir.
 - Hizmetin adı alan adıdır; türü (SEO, reklam) hizmet kataloğundan gelir ve adın yanında gösterilir.
 - KDV oranları fiyat satırında korundu; Üsküdar Üniversitesi (%2) ve Rocs Homes (%0) için oran müşteri kartına da yazıldı.
@@ -332,3 +334,17 @@ Eski sistemden (ayrı Supabase projesi, yalnızca okundu) bir kez aktarıldı: 2
 - Menüde ayrı bir "Hizmetler" bölümü vardır: Tüm hizmetler, süren hizmeti olan her tür (SEO, reklam…) ve Hosting ayrı satırlardır. Satırlar veriden üretilir; elle tutulmaz.
 - Hizmetler sayfası bütün müşterilerin hizmetlerini türe göre listeler; fiyatı yalnızca görme izni olan görür (veritabanı kuralı).
 - Hosting sayfası kayıtları yenileme tarihine göre sıralar. "Yenilendi" tarihi bir yıl ileri alır; para kaydı açmaz. Hosting alacağı, öteki hizmetler gibi alacak üretimiyle (yıllık, başlangıç ayında) oluşur.
+
+## 16. Eski sistemden alınan kurallar (5 Aralık 2026)
+
+Eski Welistup sistemi gezilip yenisinde eksik kalanlar eklendi. İlk karar kullanıcının onayladığı listeden gelir; ayrıntılar sorulmadan kararlaştırıldı.
+
+1. **Kasa hedefi.** Kasaya isteğe bağlı bir hedef tutar yazılır (`accounts.target_balance`); Kasa sayfasında hedef ve eksik görünür. Hedefi `accounts.manage` izni olan değiştirir.
+2. **Kapanışta önce kasa.** Hesap türü başına: kasanın bu ayın kârından önceki durumu = ay sonu kasa toplamı − ödenmemiş borçlar (maaş, tedarikçi hakedişi, önceki ayların ödenmemiş kâr payı) − bu ayın kârı. Bu tutar hedefin altındaysa aradaki fark, kârı aşmamak üzere kasada bırakılır (`reserve`); kalan ortaklara bölünür (`distributable`). Zarar ayında kasada bir şey bırakılmaz, zarar önceki gibi eksi pay olarak yazılır. Hedefi olmayan türde hesap eskisiyle aynıdır. Kasada bırakılan tutar ayrı bir kayıt açmaz; kasada durur ve sonraki ayın hesabında kasanın parçasıdır.
+3. **Ortağın alacağı.** Kapanış sayfası her ortak için ayın maaşını ve kâr payını yan yana gösterir. Yalnızca gösterimdir; maaş Maaşlar sayfasından, kâr payı kapanış sayfasından ödenir.
+4. **Hizmette ödeme vadesi.** Hizmete ödeme vadesi (gün) ve alacağın dönem başında mı sonunda mı doğduğu yazılır. Üretilen alacağın vadesi = dönem başı (ya da sonu) + vade günü. Varsayılan: dönem başı, 0 gün (önceki davranış). Var olan alacakların vadesi değişmez.
+5. **Gider kalemi.** Tekrarlayan gider şablonu “gider kalemi” oldu: aylık tekrar ya da ihtiyaca göre; etkin ya da pasif. İhtiyaca göre kalemde tutar ve tarih girilirken yazılır. Bir kalem bir aya bir kez yazılır; aynı ay ikinci ödeme normal gider olarak girilir.
+6. **Yıllık tablolar.** Alacak, gider ve maaş için satırda kayıt, sütunda 12 ay olan tablolar (`/alacaklar/yillik`, `/giderler/yillik`, `/maaslar/yillik`). Hücre o ayın sayfasına götürür; kayıt girişi aylık sayfada yapılır. Gider tablosunda kaleme bağlı olmayan giderler kategorisiyle toplanır; etkin aylık kalemin girilmediği ay işaretlenir.
+7. **Finans raporu** (`/finans`). Yılın ay ay kârlılığı ve nakit akışı. Kâr kapanışla aynı tanımdadır. Kârlılık tablosunu yalnızca faturasız kayıtları ve maaşları gören (ortak) görür; nakit akışında herkes görebildiği kayıtların toplamını görür.
+8. **Aylık özet görünümleri.** `ledger_monthly_totals` ve `expense_monthly_totals`; okuyanın yetkisiyle çalışır.
+9. **Diğer.** Panoda bu ayın para kutuları; kapanışta “ödemesi gelmeyen müşteri” ve “geçmiş aylardan kalan” kutuları; hostingde kalan gün; hizmette white-label işareti.

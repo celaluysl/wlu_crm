@@ -43,6 +43,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
       { href: "/maaslar", label: "Maaşlar", permission: "payroll.view" },
       { href: "/kasa", label: "Kasa", permission: "finance.view" },
       { href: "/kapanis", label: "Ay kapanışı", permission: "period.close" },
+      { href: "/finans", label: "Finans raporu", permission: "finance.view" },
     ],
   },
   {

@@ -81,6 +81,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
                       >
                         {service.name}
                       </Link>
+                      {service.isWhiteLabel ? <Badge className="ml-2 bg-indigo-100 text-indigo-800">White-label</Badge> : null}
                       {service.type !== service.name ? <span className="block text-xs text-slate-500">{service.type}</span> : null}
                     </td>
                     <td className="py-2 pr-3">

@@ -10,7 +10,7 @@ function check<T>(result: { data: T; error: { message: string } | null }) {
 export async function listAccounts() {
   const supabase = await createClient();
   const [accounts, balances] = await Promise.all([
-    supabase.from("accounts").select("id, name, kind, account_kind, is_active").is("archived_at", null).order("name"),
+    supabase.from("accounts").select("id, name, kind, account_kind, is_active, target_balance").is("archived_at", null).order("name"),
     supabase.from("account_balances").select("account_id, balance"),
   ]);
   const balanceRows = check(balances) ?? [];
@@ -267,9 +267,10 @@ export async function listRecurringExpenses(month: string) {
   const [templates, posted] = await Promise.all([
     supabase
       .from("recurring_expense_templates")
-      .select("id, description, amount, vat_amount, day_of_month, account_kind, account_id, category_id, accounts(name)")
+      .select("id, description, amount, vat_amount, day_of_month, account_kind, account_id, category_id, frequency, is_active, accounts(name)")
       .is("archived_at", null)
-      .order("day_of_month"),
+      .order("is_active", { ascending: false })
+      .order("description"),
     supabase
       .from("expenses")
       .select("recurring_template_id")
@@ -292,6 +293,12 @@ export type KindTotals = {
   vendors: number;
   profit: number;
   billed: number;
+  // Kasa hedefi alanları; bu kural eklenmeden önceki kapanış kayıtlarında yoktur.
+  cash_end?: number;
+  owed?: number;
+  target?: number;
+  reserve?: number;
+  distributable?: number;
 };
 export type PeriodTotals = { invoiced: KindTotals; uninvoiced: KindTotals };
 export type ClosePreview = {

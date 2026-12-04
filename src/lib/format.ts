@@ -39,6 +39,17 @@ export function periodLabel(period: string, months?: number | null) {
   return period === "custom" && months ? `${months} ayda bir` : (PERIOD_LABELS[period] ?? period);
 }
 
+export const BILLS_AT_OPTIONS = [
+  { value: "period_start", label: "Dönem başında" },
+  { value: "period_end", label: "Dönem sonunda" },
+];
+
+// "Dönem başında · 7 gün vade" gibi.
+export function paymentTermLabel(billsAt: string, dueDays: number) {
+  const when = billsAt === "period_end" ? "Dönem sonunda" : "Dönem başında";
+  return dueDays > 0 ? `${when} · ${dueDays} gün vade` : `${when} · vadesiz`;
+}
+
 export const SERVICE_STATUS: Record<string, { label: string; className: string }> = {
   active: { label: "Aktif", className: "bg-emerald-100 text-emerald-800" },
   paused: { label: "Durduruldu", className: "bg-amber-100 text-amber-800" },

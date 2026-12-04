@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Badge, Card, Empty } from "@/components/ui/card";
 import { KindTag } from "@/features/finance/month-nav";
 import { listAccounts, listReceivables } from "@/features/finance/queries";
+import { getFinanceYear } from "@/features/finance/year-queries";
 import { TASK_PRIORITY, TASK_STATUS } from "@/features/tasks/labels";
 import { listTasks } from "@/features/tasks/queries";
 import { can, requireUser } from "@/lib/auth/current-user";
@@ -16,11 +17,14 @@ export default async function DashboardPage() {
   const seesMoney = can(user, "finance.view");
   const seesUninvoiced = can(user, "finance.uninvoiced");
   const day = today();
-  const [tasks, accounts, receivables] = await Promise.all([
+  const seesProfit = seesUninvoiced && can(user, "payroll.view");
+  const [tasks, accounts, receivables, financeYear] = await Promise.all([
     listTasks(),
     seesMoney ? listAccounts() : Promise.resolve([]),
     seesMoney ? listReceivables(day.slice(0, 7)) : Promise.resolve([]),
+    seesMoney ? getFinanceYear(Number(day.slice(0, 4)), seesUninvoiced ? "all" : "invoiced") : Promise.resolve(null),
   ]);
+  const thisMonth = financeYear ? financeYear[Number(day.slice(5, 7)) - 1] : null;
   const mine = tasks
     .filter((t) => t.status !== "done" && (t.createdBy === user.id || t.assignees.some((a) => a.id === user.id)))
     .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
@@ -51,6 +55,24 @@ export default async function DashboardPage() {
           </div>
         ))}
       </div>
+      {thisMonth ? (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {[
+            { label: "Bu ay kesilen alacak", value: thisMonth.billed, href: "/alacaklar" },
+            { label: "Bu ay tahsilat", value: thisMonth.collected, href: "/tahsilatlar" },
+            { label: "Bekleyen tahsilat", value: sum(open), href: "/alacaklar" },
+            { label: "Bu ay tedarikçi maliyeti", value: thisMonth.vendors, href: "/tedarikciler" },
+            ...(seesProfit ? [{ label: "Bu ay tahmini kâr", value: thisMonth.profit, href: "/finans" }] : []),
+          ].map((tile) => (
+            <Link key={tile.label} href={tile.href} className="rounded-lg border border-slate-200 px-4 py-3 hover:bg-slate-50">
+              <p className="text-xs text-slate-500">{tile.label}</p>
+              <p className={`mt-1 text-lg font-semibold tabular-nums ${tile.value < 0 ? "text-rose-700" : "text-slate-900"}`}>
+                {formatMoney(tile.value)}
+              </p>
+            </Link>
+          ))}
+        </div>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
           title={`Açık görevlerim (${mine.length})${overdueTasks > 0 ? ` · ${overdueTasks} gecikmiş` : ""}`}

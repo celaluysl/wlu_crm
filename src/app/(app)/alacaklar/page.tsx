@@ -45,7 +45,12 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader title="Alacaklar" description="Tutarlar KDV dahildir. Durum, sayılan tahsilatlardan hesaplanır." />
-      <MonthNav path="/alacaklar" month={month} closed={closed} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <MonthNav path="/alacaklar" month={month} closed={closed} />
+        <Link href={`/alacaklar/yillik?yil=${month.slice(0, 4)}`} className="text-sm text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
+          Yıllık tablo →
+        </Link>
+      </div>
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-slate-200 p-4">

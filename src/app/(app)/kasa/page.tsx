@@ -5,7 +5,7 @@ import { Card, Empty } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { createAccount, createTransfer, setAccountActive } from "@/features/finance/actions";
+import { createAccount, createTransfer, setAccountActive, setAccountTarget } from "@/features/finance/actions";
 import { ACCOUNT_TYPES, ENTRY_TYPES, KIND_OPTIONS, monthParam } from "@/features/finance/labels";
 import { KindTag, MonthNav } from "@/features/finance/month-nav";
 import { isMonthClosed, listAccounts, listLedger, listTransfers } from "@/features/finance/queries";
@@ -57,6 +57,36 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               {ACCOUNT_TYPES.find((t) => t.value === account.kind)?.label}
               {account.is_active ? "" : " · kapalı"}
             </p>
+            {account.target_balance !== null ? (
+              <p className={`mt-1 text-xs ${account.balance < account.target_balance ? "text-amber-700" : "text-emerald-700"}`}>
+                Hedef {formatMoney(account.target_balance)}
+                {account.balance < account.target_balance
+                  ? ` · ${formatMoney(account.target_balance - account.balance)} eksik`
+                  : " · tamam"}
+              </p>
+            ) : null}
+            {canManage ? (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs text-slate-500 hover:text-slate-900">
+                  {account.target_balance === null ? "Hedef belirle" : "Hedefi değiştir"}
+                </summary>
+                <ActionForm action={setAccountTarget} className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <input type="hidden" name="id" value={account.id} />
+                  <input
+                    name="target_balance"
+                    inputMode="decimal"
+                    defaultValue={account.target_balance ?? ""}
+                    placeholder="Tutar"
+                    aria-label={`${account.name} kasa hedefi`}
+                    className="h-8 w-28 rounded border border-slate-300 px-2 text-xs"
+                  />
+                  <SubmitButton variant="secondary" size="sm">
+                    Kaydet
+                  </SubmitButton>
+                </ActionForm>
+                <p className="mt-1 text-xs text-slate-500">Boş kaydederseniz hedef kalkar.</p>
+              </details>
+            ) : null}
             {canManage ? (
               <ActionForm action={setAccountActive} className="mt-2">
                 <input type="hidden" name="id" value={account.id} />
@@ -93,6 +123,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                   <SelectField id="account_kind" label="Hesap türü" options={KIND_OPTIONS} defaultValue="invoiced" />
                 ) : null}
               </div>
+              <Field
+                id="target_balance"
+                label="Kasa hedefi (isteğe bağlı)"
+                inputMode="decimal"
+                hint="Kasada sabit tutulacak tutar. Ay kapanışı önce kasayı bu tutara tamamlar, kalan kârı ortaklara böler."
+              />
               <p className="text-xs text-slate-500">Hesap türü sonradan değiştirilemez.</p>
               <div>
                 <SubmitButton size="sm">Kasa aç</SubmitButton>

@@ -169,7 +169,7 @@ export async function listAllServices() {
     supabase
     .from("client_services")
     .select(
-      "id, client_id, name, start_date, end_date, billing_period, period_months, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(id, domain, renewal_date, notes)",
+      "id, client_id, name, start_date, end_date, billing_period, period_months, is_white_label, payment_due_days, bills_at, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(id, domain, renewal_date, notes)",
     )
     .is("archived_at", null)
     .limit(2000),
@@ -196,6 +196,9 @@ export async function listAllServices() {
         endDate: row.end_date,
         billingPeriod: row.billing_period,
         periodMonths: row.period_months,
+        isWhiteLabel: row.is_white_label,
+        paymentDueDays: row.payment_due_days,
+        billsAt: row.bills_at,
         owner: row.owner?.full_name ?? null,
         status: statusById.get(row.id) ?? "active",
         price: priceById.get(row.id) ?? null,

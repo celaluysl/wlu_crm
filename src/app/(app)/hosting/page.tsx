@@ -11,6 +11,10 @@ import { formatDate, formatMoney, today } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Hosting" };
 
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 export default async function HostingPage() {
   await requireUser();
   const day = today();
@@ -45,12 +49,13 @@ export default async function HostingPage() {
       <Card title={`Hosting kayıtları (${rows.length})`}>
         {rows.length === 0 ? <Empty>Hosting kaydı yok.</Empty> : null}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-left text-sm">
+          <table className="w-full min-w-[54rem] text-left text-sm">
             <thead className="border-b border-slate-200 text-xs text-slate-600">
               <tr>
                 <th className="py-2 pr-3 font-medium">Alan adı</th>
                 <th className="py-2 pr-3 font-medium">Müşteri</th>
                 <th className="py-2 pr-3 font-medium">Yenileme</th>
+                <th className="py-2 pr-3 text-right font-medium">Kalan gün</th>
                 <th className="py-2 pr-3 font-medium">Not</th>
                 <th className="py-2 pr-3 text-right font-medium">Yıllık ücret</th>
                 <th className="py-2 font-medium">
@@ -81,6 +86,9 @@ export default async function HostingPage() {
                       <span className={late ? "font-medium text-rose-700" : "text-slate-700"}>{formatDate(row.renewalDate)}</span>
                       {late ? <Badge className="ml-2 bg-rose-100 text-rose-800">Geçmiş</Badge> : null}
                       {near ? <Badge className="ml-2 bg-amber-100 text-amber-800">Yakında</Badge> : null}
+                    </td>
+                    <td className={`py-2 pr-3 text-right tabular-nums ${late ? "font-medium text-rose-700" : near ? "text-amber-700" : "text-slate-700"}`}>
+                      {row.renewalDate ? daysBetween(day, row.renewalDate) : "—"}
                     </td>
                     <td className="py-2 pr-3 text-xs text-slate-500">{row.hostingNotes}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{row.price ? formatMoney(row.price.amount ?? 0) : "—"}</td>

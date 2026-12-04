@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, Empty } from "@/components/ui/card";
@@ -52,7 +53,12 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Maaşlar" description="Ortak maaşları da buradadır; maaş giderdir ve kârdan önce düşülür." />
-      <MonthNav path="/maaslar" month={month} closed={closed} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <MonthNav path="/maaslar" month={month} closed={closed} />
+        <Link href={`/maaslar/yillik?yil=${month.slice(0, 4)}`} className="text-sm text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
+          Yıllık tablo →
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-6">
         <Card

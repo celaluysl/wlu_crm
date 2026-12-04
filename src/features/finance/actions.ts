@@ -33,6 +33,7 @@ export async function createAccount(_prev: ActionState, formData: FormData): Pro
     kind,
     account_kind: text(formData, "account_kind") === "uninvoiced" ? "uninvoiced" : "invoiced",
     notes: textOrNull(formData, "notes"),
+    target_balance: decimalOrNull(formData, "target_balance"),
   });
   if (error) return { error: error.code === "23505" ? "Bu adla bir kasa zaten var." : describeDbError(error, "Kasa açılamadı.") };
   refresh();
@@ -51,6 +52,23 @@ export async function setAccountActive(_prev: ActionState, formData: FormData): 
   if (error) return { error: describeDbError(error, "Kasa güncellenemedi.") };
   if (data.length === 0) return { error: NO_PERMISSION };
   refresh();
+}
+
+// Kasada sabit tutulmak istenen tutar. Boş bırakılırsa hedef kalkar.
+export async function setAccountTarget(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  if (!id) return { error: "Geçersiz istek." };
+  const raw = text(formData, "target_balance");
+  const target = decimalOrNull(formData, "target_balance");
+  if (raw && target === null) return { error: "Hedef tutarı geçersiz." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("accounts").update({ target_balance: target }).eq("id", id).select("id");
+  if (error) return { error: describeDbError(error, "Hedef kaydedilemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  refresh();
+  revalidatePath("/kapanis");
+  return { success: target === null ? "Hedef kaldırıldı." : "Hedef kaydedildi." };
 }
 
 export async function createTransfer(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -284,7 +302,7 @@ export async function createExpense(_prev: ActionState, formData: FormData): Pro
     recurring_template_id: uuidOrNull(formData, "recurring_template_id"),
   } as ExpenseInsert);
   if (error) {
-    return { error: error.code === "23505" ? "Bu şablonun gideri bu aya zaten girilmiş." : describeDbError(error, "Gider girilemedi.") };
+    return { error: error.code === "23505" ? "Bu kalemin gideri bu aya zaten girilmiş." : describeDbError(error, "Gider girilemedi.") };
   }
   refresh();
 }
@@ -315,7 +333,18 @@ export async function saveRecurringExpense(_prev: ActionState, formData: FormDat
   const id = uuidOrNull(formData, "id");
   if (id && formData.get("intent") === "archive") {
     const { data, error } = await supabase.from("recurring_expense_templates").update({ archived_at: now() }).eq("id", id).select("id");
-    if (error) return { error: describeDbError(error, "Şablon kaldırılamadı.") };
+    if (error) return { error: describeDbError(error, "Kalem kaldırılamadı.") };
+    if (data.length === 0) return { error: NO_PERMISSION };
+    refresh();
+    return;
+  }
+  if (id && formData.get("intent") === "toggle") {
+    const { data, error } = await supabase
+      .from("recurring_expense_templates")
+      .update({ is_active: formData.get("active") === "true" })
+      .eq("id", id)
+      .select("id");
+    if (error) return { error: describeDbError(error, "Kalem güncellenemedi.") };
     if (data.length === 0) return { error: NO_PERMISSION };
     refresh();
     return;
@@ -337,8 +366,9 @@ export async function saveRecurringExpense(_prev: ActionState, formData: FormDat
     amount,
     vat_amount: vat,
     day_of_month: day,
+    frequency: text(formData, "frequency") === "on_demand" ? "on_demand" : "monthly",
   } as TablesInsert<"recurring_expense_templates">);
-  if (error) return { error: describeDbError(error, "Şablon eklenemedi.") };
+  if (error) return { error: describeDbError(error, "Kalem eklenemedi.") };
   refresh();
 }
 

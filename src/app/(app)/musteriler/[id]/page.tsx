@@ -24,7 +24,16 @@ import { BILLING_PERIODS } from "@/features/settings/lists";
 import { listItems } from "@/features/settings/queries";
 import { can, requireUser } from "@/lib/auth/current-user";
 import { isUuid } from "@/lib/forms";
-import { ACCOUNT_KIND_LABELS, formatDate, formatMoney, formatPercent, periodLabel, SERVICE_STATUS, today } from "@/lib/format";
+import {
+  ACCOUNT_KIND_LABELS,
+  BILLS_AT_OPTIONS,
+  formatDate,
+  formatMoney,
+  formatPercent,
+  periodLabel,
+  SERVICE_STATUS,
+  today,
+} from "@/lib/format";
 
 export const metadata: Metadata = { title: "Müşteri" };
 
@@ -145,6 +154,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                     <Field id="end_date" label="Bitiş" type="date" />
                     <SelectField id="billing_period" label="Dönem" options={BILLING_PERIODS} defaultValue="monthly" />
                     <Field id="period_months" label="Özel dönem (ay)" inputMode="numeric" hint="Yalnızca dönem Özel ise." />
+                    <SelectField id="bills_at" label="Alacak ne zaman doğar" options={BILLS_AT_OPTIONS} defaultValue="period_start" />
+                    <Field id="payment_due_days" label="Ödeme vadesi (gün)" inputMode="numeric" defaultValue="0" hint="Alacağın vadesi buna göre yazılır." />
                     <SelectField id="svc_owner" name="owner_id" label="Sorumlu" options={owners} placeholder="Seçilmedi" />
                     {canPrice ? (
                       <Field

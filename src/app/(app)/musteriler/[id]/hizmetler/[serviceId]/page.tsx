@@ -23,7 +23,17 @@ import { getClientService, listActiveProfiles } from "@/features/clients/queries
 import { BILLING_PERIODS } from "@/features/settings/lists";
 import { can, requireUser } from "@/lib/auth/current-user";
 import { isUuid } from "@/lib/forms";
-import { ACCOUNT_KIND_LABELS, formatDate, formatMoney, formatPercent, periodLabel, SERVICE_STATUS, today } from "@/lib/format";
+import {
+  ACCOUNT_KIND_LABELS,
+  BILLS_AT_OPTIONS,
+  formatDate,
+  formatMoney,
+  formatPercent,
+  paymentTermLabel,
+  periodLabel,
+  SERVICE_STATUS,
+  today,
+} from "@/lib/format";
 
 export const metadata: Metadata = { title: "Hizmet" };
 
@@ -65,7 +75,7 @@ export default async function ClientServicePage({
       <div className="flex flex-wrap items-start gap-3">
         <PageHeader
           title={title}
-          description={`${periodLabel(service.billing_period, service.period_months)} · ${formatDate(service.start_date)} – ${service.end_date ? formatDate(service.end_date) : "süresiz"}`}
+          description={`${periodLabel(service.billing_period, service.period_months)} · ${paymentTermLabel(service.bills_at, service.payment_due_days)} · ${formatDate(service.start_date)} – ${service.end_date ? formatDate(service.end_date) : "süresiz"}${service.is_white_label ? " · White-label" : ""}`}
         />
         <Badge className={`mt-1.5 ${status.className}`}>{status.label}</Badge>
       </div>
@@ -280,7 +290,19 @@ export default async function ClientServicePage({
                 <Field id="end_date" label="Bitiş" type="date" defaultValue={service.end_date ?? ""} />
                 <SelectField id="billing_period" label="Dönem" options={BILLING_PERIODS} defaultValue={service.billing_period} />
                 <Field id="period_months" label="Özel dönem (ay)" inputMode="numeric" defaultValue={service.period_months ?? ""} />
+                <SelectField id="bills_at" label="Alacak ne zaman doğar" options={BILLS_AT_OPTIONS} defaultValue={service.bills_at} />
+                <Field
+                  id="payment_due_days"
+                  label="Ödeme vadesi (gün)"
+                  inputMode="numeric"
+                  defaultValue={service.payment_due_days}
+                  hint="Üretilecek alacakların vadesi buna göre yazılır."
+                />
               </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="is_white_label" defaultChecked={service.is_white_label} className="size-4 rounded border-slate-300" />
+                White-label (başka bir ajans adına yapılan iş)
+              </label>
               <TextAreaField id="notes" label="Not" defaultValue={service.notes ?? ""} />
               <div className="flex gap-2">
                 <SubmitButton variant="secondary" size="sm">

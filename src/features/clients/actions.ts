@@ -144,6 +144,9 @@ function serviceFields(formData: FormData) {
   if (endDate && endDate < startDate) return { error: "Bitiş tarihi başlangıçtan önce olamaz." } as const;
   if (!PERIODS.includes(period)) return { error: "Dönem seçin." } as const;
   if (period === "custom" && !months) return { error: "Özel dönem için ay sayısı girin." } as const;
+  const dueText = text(formData, "payment_due_days");
+  const dueDays = dueText ? intOrNull(formData, "payment_due_days") : 0;
+  if (dueDays === null || dueDays > 365) return { error: "Ödeme vadesi 0 ile 365 gün arasında olmalı." } as const;
   return {
     values: {
       name: textOrNull(formData, "name"),
@@ -153,6 +156,9 @@ function serviceFields(formData: FormData) {
       period_months: period === "custom" ? months : null,
       owner_id: uuidOrNull(formData, "owner_id"),
       notes: textOrNull(formData, "notes"),
+      payment_due_days: dueDays,
+      bills_at: text(formData, "bills_at") === "period_end" ? "period_end" : "period_start",
+      is_white_label: formData.get("is_white_label") === "on",
     },
   } as const;
 }
