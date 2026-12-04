@@ -112,7 +112,7 @@ select t.satir('görünümler okuyanın yetkisiyle çalışır', 0, $$
 select t.satir('anon hiçbir fonksiyonu çağıramaz', 0, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')$$);
-select t.satir('authenticated yalnızca beklenen fonksiyonları çağırabilir', 17, $$
+select t.satir('authenticated yalnızca beklenen fonksiyonları çağırabilir', 19, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')$$);
 select t.satir('deftere ve aylara istemci yazamaz', 0, $$

@@ -214,6 +214,71 @@ export type Database = {
           },
         ]
       }
+      client_interactions: {
+        Row: {
+          archived_at: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          next_step: string | null
+          occurred_on: string
+          profile_id: string | null
+          summary: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          next_step?: string | null
+          occurred_on: string
+          profile_id?: string | null
+          summary: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          next_step?: string | null
+          occurred_on?: string
+          profile_id?: string | null
+          summary?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_interactions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_interactions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_interactions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_service_members: {
         Row: {
           client_service_id: string
@@ -414,6 +479,8 @@ export type Database = {
           owner_id: string | null
           payment_due_days: number
           period_months: number | null
+          report_day: number | null
+          report_required: boolean
           service_id: string
           start_date: string
           updated_at: string
@@ -434,6 +501,8 @@ export type Database = {
           owner_id?: string | null
           payment_due_days?: number
           period_months?: number | null
+          report_day?: number | null
+          report_required?: boolean
           service_id: string
           start_date: string
           updated_at?: string
@@ -453,6 +522,8 @@ export type Database = {
           owner_id?: string | null
           payment_due_days?: number
           period_months?: number | null
+          report_day?: number | null
+          report_required?: boolean
           service_id?: string
           start_date?: string
           updated_at?: string
@@ -578,10 +649,12 @@ export type Database = {
           email: string | null
           id: string
           legal_name: string | null
+          level: string | null
           name: string
           notes: string | null
           owner_id: string | null
           phone: string | null
+          sector: string | null
           tax_number: string | null
           tax_office: string | null
           updated_at: string
@@ -598,10 +671,12 @@ export type Database = {
           email?: string | null
           id?: string
           legal_name?: string | null
+          level?: string | null
           name: string
           notes?: string | null
           owner_id?: string | null
           phone?: string | null
+          sector?: string | null
           tax_number?: string | null
           tax_office?: string | null
           updated_at?: string
@@ -617,10 +692,12 @@ export type Database = {
           email?: string | null
           id?: string
           legal_name?: string | null
+          level?: string | null
           name?: string
           notes?: string | null
           owner_id?: string | null
           phone?: string | null
+          sector?: string | null
           tax_number?: string | null
           tax_office?: string | null
           updated_at?: string
@@ -3127,6 +3204,95 @@ export type Database = {
           },
         ]
       }
+      reminders: {
+        Row: {
+          archived_at: string | null
+          client_id: string | null
+          client_service_id: string | null
+          created_at: string
+          created_by: string | null
+          done_at: string | null
+          id: string
+          note: string
+          profile_id: string
+          remind_on: string
+          task_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_id?: string | null
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          id?: string
+          note: string
+          profile_id: string
+          remind_on: string
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_id?: string | null
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          id?: string
+          note?: string
+          profile_id?: string
+          remind_on?: string
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reminders_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminders_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "reminders_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminders_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reminders_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reports: {
         Row: {
           archived_at: string | null
@@ -3624,6 +3790,72 @@ export type Database = {
             columns: ["task_id"]
             isOneToOne: false
             referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_timers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          profile_id: string
+          started_at: string
+          stopped_at: string | null
+          task_id: string
+          time_entry_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          profile_id: string
+          started_at?: string
+          stopped_at?: string | null
+          task_id: string
+          time_entry_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          profile_id?: string
+          started_at?: string
+          stopped_at?: string | null
+          task_id?: string
+          time_entry_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_timers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_timers_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_timers_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_timers_time_entry_id_fkey"
+            columns: ["time_entry_id"]
+            isOneToOne: false
+            referencedRelation: "time_entries"
             referencedColumns: ["id"]
           },
         ]
@@ -4409,6 +4641,10 @@ export type Database = {
       generate_receivables: { Args: { p_month: string }; Returns: Json }
       generate_recurring_tasks: { Args: { p_month: string }; Returns: Json }
       generate_vendor_accruals: { Args: { p_month: string }; Returns: Json }
+      notify_mentions: {
+        Args: { p_comment_id: string; p_profile_ids: string[] }
+        Returns: number
+      }
       preview_period_close: { Args: { p_month: string }; Returns: Json }
       reopen_period: {
         Args: { p_month: string; p_reason: string }
@@ -4418,6 +4654,7 @@ export type Database = {
         Args: { p_shares: Json; p_valid_from: string }
         Returns: undefined
       }
+      stop_task_timer: { Args: { p_timer_id: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never
