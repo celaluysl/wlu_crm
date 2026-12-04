@@ -164,18 +164,19 @@ export async function listCatalog() {
 // Bütün müşterilerin hizmetleri (hizmet ve hosting listeleri için). Fiyatı yalnızca görme izni olan görür.
 export async function listAllServices() {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  // Üç sorgu birlikte gider; veritabanı uzakta olduğu için sırayla gitmeleri sayfayı belirgin yavaşlatır.
+  const [{ data, error }, statuses, prices] = await Promise.all([
+    supabase
     .from("client_services")
     .select(
       "id, client_id, name, start_date, end_date, billing_period, period_months, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(id, domain, renewal_date, notes)",
     )
     .is("archived_at", null)
-    .limit(2000);
-  if (error) throw new Error(error.message);
-  const [statuses, prices] = await Promise.all([
+    .limit(2000),
     supabase.from("client_service_statuses").select("client_service_id, status"),
     supabase.from("client_service_current_prices").select("client_service_id, amount, currency, account_kind"),
   ]);
+  if (error) throw new Error(error.message);
   if (statuses.error) throw new Error(statuses.error.message);
   if (prices.error) throw new Error(prices.error.message);
   const statusById = new Map(statuses.data.map((s) => [s.client_service_id, s.status]));
