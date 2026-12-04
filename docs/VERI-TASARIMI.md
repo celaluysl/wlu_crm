@@ -312,7 +312,8 @@ Kullanıcıya sorulmadan verilen kararlar:
 ## 13. Henüz yapılmayanlar
 
 - Ay başında otomatik üretim (alacak, maaş, hakediş, tekrarlayan görev): yazıldı ve yerelde sınandı ama canlıya uygulanmadı; `supabase/taslak/` altında onay bekliyor.
-- Bildirimlerin e-postayla gönderilmesi; rapor gerektiren hizmetlerin işaretlenmesi.
+- Bildirim e-postaları yazıldı ama kapalı: `RESEND_API_KEY` ve `MAIL_FROM` tanımlanınca çalışır (bkz. bölüm 17).
+- Günü gelen hatırlatma için e-posta ve bildirim satırı: zamanlanmış iş gerektirir; otomatik üretimle birlikte yapılacak.
 - Arif ve Abdurrahman'ın gerçek e-postaları (Ekip sayfasındaki "E-postayı değiştir" ile girilir); sızdırılmış şifre koruması (Supabase panosundan açılır).
 - Dalın `main` ile birleştirilmesi ve canlıya alma.
 
@@ -348,3 +349,21 @@ Eski Welistup sistemi gezilip yenisinde eksik kalanlar eklendi. İlk karar kulla
 7. **Finans raporu** (`/finans`). Yılın ay ay kârlılığı ve nakit akışı. Kâr kapanışla aynı tanımdadır. Kârlılık tablosunu yalnızca faturasız kayıtları ve maaşları gören (ortak) görür; nakit akışında herkes görebildiği kayıtların toplamını görür.
 8. **Aylık özet görünümleri.** `ledger_monthly_totals` ve `expense_monthly_totals`; okuyanın yetkisiyle çalışır.
 9. **Diğer.** Panoda bu ayın para kutuları; kapanışta “ödemesi gelmeyen müşteri” ve “geçmiş aylardan kalan” kutuları; hostingde kalan gün; hizmette white-label işareti.
+
+## 17. Mobitek karşılaştırmasından gelenler (5 Aralık 2026)
+
+Kullanıcı 13 maddelik listeyi onayladı; ayrıntılar sorulmadan kararlaştırıldı.
+
+1. **Hatırlatma** (`reminders`). Kişiye, belirli bir güne kurulur; müşteriye, hizmete ya da göreve bağlanabilir. Herkes kendine ya da bir başkasına kurabilir; yalnızca hatırlatılacak kişi ve kuran kişi görür. Günü gelen hatırlatma Bildirimler sayfasında ve menüdeki sayıda görünür; ayrı bildirim satırı yazılmaz. “Tamam”, “Yarına ertele”, “Kaldır”.
+2. **Bahsetme.** Görev yorumunda `@Ad`, `@Soyad` ya da `@AdSoyad` yazılan etkin kişilere bildirim düşer (`notify_mentions`; yalnızca yorumu yazan çağırabilir, yorum başına en çok 20 kişi). Aynı adı taşıyan birden çok kişi varsa hepsine gider. Bahsedilen kişi görevi göremiyorsa bağlantı ona erişim vermez.
+3. **Rapor günü.** Hizmette “aylık rapor gerekir” işareti ve rapor günü (1–28). Raporlar sayfasındaki takvim, işaretli ve o ay süren hizmetleri rapor gününe göre dizer; gönderilmemiş ve günü geçmiş olan “Gecikti” görünür. Gün yazılmamışsa ayın 1'i sayılır.
+4. **Süre sayacı** (`task_timers`). Kişi başına aynı anda tek sayaç çalışır. Durdurunca süre dakikaya yukarı yuvarlanıp süre kaydına yazılır (en az 1 dakika, en çok 24 saat). Sayaç satırı silinmez; durma zamanı ve bağlı süre kaydı yazılır. Çalışan sayaç menüde görünür.
+5. **Görüşme kaydı** (`client_interactions`). Toplantı, telefon, e-posta, diğer; tarih, kim görüştü, ne konuşuldu, sonraki adım. Müşteriyi gören herkes ekler; yazan kişi ya da müşteri yöneten kaldırır. Hatırlatma tarihi girilirse görüşen kişiye hatırlatma kurulur.
+6. **Müşteri alanları.** Seviye (A, B, C) ve sektör (serbest metin). Temsilci için ayrı alan açılmadı; var olan “Sorumlu” kullanılır. Müşteri listesi seviye, sektör ve sorumluya göre süzülür.
+7. **Kart doluluğu.** 12 bilgi üzerinden hesaplanır: unvan, vergi dairesi, vergi no, e-posta, telefon, adres, sorumlu, tür, seviye, sektör, en az bir yetkili, en az bir hizmet. Saklanmaz, gösterilirken hesaplanır.
+8. **Excel'e aktarma.** Müşteri listesi, uygulanan süzgeçle birlikte, Excel'in açtığı CSV olarak iner (`/musteriler/disa-aktar`). Yalnızca kişinin görebildiği müşteriler yazılır; formül gibi başlayan hücreler düz metne çevrilir.
+9. **Özet şeritleri.** Müşteriler, Görevler, Satış ve Hizmetler sayfalarının üstünde sayılar ve uyarılar.
+10. **Hızlı oluşturma.** Menüde “+ Yeni”: görev, hatırlatma, müşteri, satış fırsatı, tahsilat, gider (izne göre). İlgili sayfadaki forma götürür.
+11. **Hizmette çalışılan süre.** Hizmet sayfasında bu ay ve geçen ay kimin ne kadar çalıştığı; fiyatı gören için aylık hizmette saat başına tutar.
+12. **Bildirim e-postası.** Görev verilince ve yorumda bahsedilince e-posta gider. Gönderim Resend üzerindendir ve `RESEND_API_KEY` ile `MAIL_FROM` tanımlı değilse hiçbir şey gönderilmez. Gönderim hatası işlemi bozmaz.
+13. **Hız.** Görev, hizmet, müşteri ve lead sayfalarında ana kayıt ile parçaları tek seferde istenir; alacak, maaş ve hakediş listelerinde bakiye görünümü ana sorguyla birlikte gider.

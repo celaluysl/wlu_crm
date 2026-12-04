@@ -20,6 +20,8 @@ import {
   updatePause,
 } from "@/features/clients/actions";
 import { getClientService, listActiveProfiles } from "@/features/clients/queries";
+import { formatMinutes } from "@/features/tasks/labels";
+import { listServiceTime } from "@/features/tasks/queries";
 import { BILLING_PERIODS } from "@/features/settings/lists";
 import { can, requireUser } from "@/lib/auth/current-user";
 import { isUuid } from "@/lib/forms";
@@ -45,7 +47,16 @@ export default async function ClientServicePage({
   const user = await requireUser();
   const { id: clientId, serviceId } = await params;
   if (!isUuid(clientId) || !isUuid(serviceId)) notFound();
-  const detail = await getClientService(serviceId);
+  const month = today().slice(0, 7);
+  const [prevYear, prevMonthIndex] = [Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1];
+  const previousMonth =
+    prevMonthIndex === 0 ? `${prevYear - 1}-12` : `${prevYear}-${String(prevMonthIndex).padStart(2, "0")}`;
+  const [detail, profileOptions, timeNow, timeBefore] = await Promise.all([
+    getClientService(serviceId),
+    can(user, "clients.manage") ? listActiveProfiles() : Promise.resolve([]),
+    listServiceTime(serviceId, month),
+    listServiceTime(serviceId, previousMonth),
+  ]);
   if (!detail || detail.service.client_id !== clientId) notFound();
 
   const { service, prices, members, pauses, hosting } = detail;
@@ -53,7 +64,10 @@ export default async function ClientServicePage({
   const canSeePrices = can(user, "prices.view");
   const canPrice = can(user, "prices.manage");
   const canUninvoiced = can(user, "finance.uninvoiced");
-  const profiles = canManage ? await listActiveProfiles() : [];
+  const profiles = profileOptions;
+  const minutesNow = timeNow.reduce((sum, row) => sum + row.minutes, 0);
+  const minutesBefore = timeBefore.reduce((sum, row) => sum + row.minutes, 0);
+  const currentPrice = prices.find((price) => price.valid_from <= today()) ?? null;
   const status = SERVICE_STATUS[detail.status] ?? SERVICE_STATUS.active;
   const title = service.name || service.services?.name || "Hizmet";
   // Oran boş bırakılırsa uygulanacak olan: müşterinin özel oranı, yoksa katalogdaki oran.
@@ -154,6 +168,40 @@ export default async function ClientServicePage({
             ) : null}
           </Card>
         ) : null}
+
+        <Card title={`Çalışılan süre · bu ay ${formatMinutes(minutesNow)}`}>
+          {timeNow.length === 0 && timeBefore.length === 0 ? (
+            <Empty>Bu hizmete bu ay ve geçen ay süre yazılmamış. Süre, görev sayfasından ya da sayaçla yazılır.</Empty>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[
+                { label: "Bu ay", rows: timeNow, total: minutesNow },
+                { label: "Geçen ay", rows: timeBefore, total: minutesBefore },
+              ].map((block) => (
+                <div key={block.label}>
+                  <p className="mb-1 text-xs font-medium text-slate-500">
+                    {block.label} · {formatMinutes(block.total)}
+                    {canSeePrices && currentPrice && block.total > 0 && service.billing_period === "monthly"
+                      ? ` · saat başına ${formatMoney(currentPrice.amount / (block.total / 60), currentPrice.currency)}`
+                      : ""}
+                  </p>
+                  {block.rows.length === 0 ? <p className="text-sm text-slate-400">—</p> : null}
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {block.rows.map((row) => (
+                      <li key={row.name} className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700">{row.name}</span>
+                        <span className="tabular-nums text-slate-900">{formatMinutes(row.minutes)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+          {can(user, "tasks.view") ? null : (
+            <p className="mt-2 text-xs text-slate-500">Yalnızca kendi yazdığınız süreleri görürsünüz.</p>
+          )}
+        </Card>
 
         <Card title={`Ekip (${members.length})`}>
           {members.length === 0 ? <Empty>Bu hizmete kimse atanmamış.</Empty> : null}
@@ -297,6 +345,19 @@ export default async function ClientServicePage({
                   inputMode="numeric"
                   defaultValue={service.payment_due_days}
                   hint="Üretilecek alacakların vadesi buna göre yazılır."
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
+                  <input type="checkbox" name="report_required" defaultChecked={service.report_required} className="size-4 rounded border-slate-300" />
+                  Aylık rapor gerekir
+                </label>
+                <Field
+                  id="report_day"
+                  label="Rapor günü (ayın kaçı)"
+                  inputMode="numeric"
+                  defaultValue={service.report_day ?? ""}
+                  hint="1–28. Raporlar sayfasındaki takvim buna göre dizilir."
                 />
               </div>
               <label className="flex items-center gap-2 text-sm text-slate-700">

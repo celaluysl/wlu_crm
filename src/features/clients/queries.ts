@@ -1,12 +1,45 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
+// Müşteri kartının doluluğu: hangi bilgiler eksik. Yüzde, dolu alanların oranıdır.
+export function clientCompleteness(client: {
+  legal_name: string | null;
+  tax_office: string | null;
+  tax_number: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  owner_id: string | null;
+  client_type_id: string | null;
+  level: string | null;
+  sector: string | null;
+  contactCount: number;
+  serviceCount: number;
+}) {
+  const checks: [string, boolean][] = [
+    ["Unvan", Boolean(client.legal_name)],
+    ["Vergi dairesi", Boolean(client.tax_office)],
+    ["Vergi / TC no", Boolean(client.tax_number)],
+    ["E-posta", Boolean(client.email)],
+    ["Telefon", Boolean(client.phone)],
+    ["Adres", Boolean(client.address)],
+    ["Sorumlu", Boolean(client.owner_id)],
+    ["Tür", Boolean(client.client_type_id)],
+    ["Seviye", Boolean(client.level)],
+    ["Sektör", Boolean(client.sector)],
+    ["Yetkili kişi", client.contactCount > 0],
+    ["Hizmet", client.serviceCount > 0],
+  ];
+  const missing = checks.filter(([, ok]) => !ok).map(([label]) => label);
+  return { percent: Math.round(((checks.length - missing.length) / checks.length) * 100), missing };
+}
+
 export async function listClients(search: string) {
   const supabase = await createClient();
   let query = supabase
     .from("clients")
     .select(
-      "id, name, legal_name, email, phone, client_types(name), owner:profiles!clients_owner_id_fkey(full_name), client_services(id, archived_at)",
+      "id, name, legal_name, email, phone, address, tax_office, tax_number, owner_id, client_type_id, level, sector, client_types(name), client_sources(name), owner:profiles!clients_owner_id_fkey(full_name), client_services(id, archived_at), client_contacts(id, archived_at)",
     )
     .is("archived_at", null)
     .order("name")
@@ -23,9 +56,35 @@ export async function listClients(search: string) {
     email: client.email,
     phone: client.phone,
     type: client.client_types?.name ?? null,
+    source: client.client_sources?.name ?? null,
     owner: client.owner?.full_name ?? null,
+    ownerId: client.owner_id,
+    level: client.level,
+    sector: client.sector,
+    address: client.address,
+    taxOffice: client.tax_office,
+    taxNumber: client.tax_number,
     serviceCount: client.client_services.filter((s) => !s.archived_at).length,
+    completeness: clientCompleteness({
+      ...client,
+      contactCount: client.client_contacts.filter((c) => !c.archived_at).length,
+      serviceCount: client.client_services.filter((s) => !s.archived_at).length,
+    }),
   }));
+}
+
+export type ClientFilter = { seviye?: string; sektor?: string; sorumlu?: string; eksik?: string };
+
+// Müşteri listesindeki süzgeçler; liste sayfası ve Excel'e aktarma aynı kuralı kullanır.
+export function filterClients<T extends Awaited<ReturnType<typeof listClients>>[number]>(clients: T[], filter: ClientFilter) {
+  const { seviye, sektor, sorumlu, eksik } = filter;
+  return clients.filter(
+    (c) =>
+      (!seviye || (seviye === "yok" ? !c.level : c.level === seviye)) &&
+      (!sektor || c.sector === sektor) &&
+      (!sorumlu || (sorumlu === "yok" ? !c.ownerId : c.ownerId === sorumlu)) &&
+      (!eksik || (eksik === "hizmet" ? c.serviceCount === 0 : c.completeness.percent < 60)),
+  );
 }
 
 export async function getClient(id: string) {
@@ -91,15 +150,12 @@ export async function listClientServices(clientId: string) {
 
 export async function getClientService(id: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("client_services")
-    .select("*, services(name, is_hosting, default_vat_rate), clients(id, name, default_vat_rate)")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!data) return null;
-
-  const [status, prices, members, pauses, hosting] = await Promise.all([
+  const [{ data, error }, status, prices, members, pauses, hosting] = await Promise.all([
+    supabase
+      .from("client_services")
+      .select("*, services(name, is_hosting, default_vat_rate), clients(id, name, default_vat_rate)")
+      .eq("id", id)
+      .maybeSingle(),
     supabase.from("client_service_statuses").select("status").eq("client_service_id", id).maybeSingle(),
     supabase
       .from("client_service_prices")
@@ -119,6 +175,8 @@ export async function getClientService(id: string) {
       .order("paused_from", { ascending: false }),
     supabase.from("hosting_details").select("*").eq("client_service_id", id).maybeSingle(),
   ]);
+  if (error) throw new Error(error.message);
+  if (!data) return null;
   for (const result of [status, prices, members, pauses, hosting]) {
     if (result.error) throw new Error(result.error.message);
   }
@@ -228,4 +286,26 @@ export async function listServiceTypesInUse() {
     counts.set(row.services.name, (counts.get(row.services.name) ?? 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr")).map(([name]) => name);
+}
+
+export async function listInteractions(clientId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("client_interactions")
+    .select("id, kind, occurred_on, summary, next_step, created_by, person:profiles!client_interactions_profile_id_fkey(full_name, email)")
+    .eq("client_id", clientId)
+    .is("archived_at", null)
+    .order("occurred_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    occurredOn: row.occurred_on,
+    summary: row.summary,
+    nextStep: row.next_step,
+    createdBy: row.created_by,
+    person: row.person?.full_name || row.person?.email || "—",
+  }));
 }

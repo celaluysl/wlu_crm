@@ -31,9 +31,8 @@ export async function listLeads() {
 
 export async function getLead(id: string) {
   const supabase = await createClient();
-  const lead = check(await supabase.from("leads").select("*, clients(id, name)").eq("id", id).maybeSingle());
-  if (!lead) return null;
-  const [activities, services, offers] = await Promise.all([
+  const [leadResult, activities, services, offers] = await Promise.all([
+    supabase.from("leads").select("*, clients(id, name)").eq("id", id).maybeSingle(),
     supabase
       .from("lead_activities")
       .select("id, kind, body, occurred_at, author:profiles!lead_activities_created_by_fkey(full_name)")
@@ -43,6 +42,8 @@ export async function getLead(id: string) {
     supabase.from("lead_services").select("id, service_id, services(name)").eq("lead_id", id),
     supabase.from("offers").select("id, number, title").eq("lead_id", id).is("archived_at", null).order("created_at", { ascending: false }),
   ]);
+  const lead = check(leadResult);
+  if (!lead) return null;
   return {
     lead,
     activities: check(activities) ?? [],

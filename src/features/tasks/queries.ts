@@ -51,17 +51,15 @@ export async function listTasks() {
 
 export async function getTask(id: string) {
   const supabase = await createClient();
-  const task = check(
-    await supabase
+  // Görev ve parçaları birlikte istenir; görev yoksa ötekiler boş döner.
+  const [taskResult, assignees, checklist, labels, comments, times] = await Promise.all([
+    supabase
       .from("tasks")
       .select(
         "id, title, description, status, priority, due_date, completed_at, created_at, client_id, client_service_id, recurring_template_id, archived_at, clients(name), client_services(name, services(name)), creator:profiles!tasks_created_by_fkey(full_name, email)",
       )
       .eq("id", id)
       .maybeSingle(),
-  );
-  if (!task) return null;
-  const [assignees, checklist, labels, comments, times] = await Promise.all([
     supabase.from("task_assignees").select("id, profile_id, profiles!task_assignees_profile_id_fkey(full_name, email)").eq("task_id", id),
     supabase.from("task_checklist_items").select("id, title, is_done, position").eq("task_id", id).order("position").order("created_at"),
     supabase.from("task_labels").select("id, label_id, labels(name, color)").eq("task_id", id),
@@ -77,6 +75,8 @@ export async function getTask(id: string) {
       .is("archived_at", null)
       .order("entry_date", { ascending: false }),
   ]);
+  const task = check(taskResult);
+  if (!task) return null;
   return {
     ...task,
     creatorName: personName(task.creator),
@@ -159,6 +159,67 @@ export async function listReports(month: string) {
       service: serviceLabel(row.client_services) ?? "Hizmet",
     }))
     .sort((a, b) => a.client.localeCompare(b.client, "tr"));
+}
+
+// Rapor takvimi: rapor gerektiren ve o ay süren hizmetler, rapor günü ve o ayın rapor kaydıyla birlikte.
+export async function listReportSchedule(month: string) {
+  const supabase = await createClient();
+  const [year, m] = month.split("-").map(Number);
+  const end = new Date(Date.UTC(year, m, 0)).toISOString().slice(0, 10);
+  const [services, reports] = await Promise.all([
+    supabase
+      .from("client_services")
+      .select("id, client_id, name, report_day, start_date, end_date, services(name), clients(name, archived_at), owner:profiles!client_services_owner_id_fkey(full_name)")
+      .eq("report_required", true)
+      .is("archived_at", null)
+      .lte("start_date", end)
+      .or(`end_date.is.null,end_date.gte.${month}-01`),
+    supabase.from("reports").select("id, client_service_id, status, sent_at").eq("period_month", `${month}-01`).is("archived_at", null),
+  ]);
+  const reportRows = check(reports) ?? [];
+  return (check(services) ?? [])
+    .filter((service) => !service.clients?.archived_at)
+    .map((service) => {
+      const report = reportRows.find((r) => r.client_service_id === service.id) ?? null;
+      const day = service.report_day ?? 1;
+      return {
+        serviceId: service.id,
+        clientId: service.client_id,
+        client: service.clients?.name ?? "—",
+        service: serviceLabel(service) ?? "Hizmet",
+        owner: service.owner?.full_name ?? null,
+        dueDate: `${month}-${String(day).padStart(2, "0")}`,
+        hasDay: service.report_day !== null,
+        reportId: report?.id ?? null,
+        status: report?.status ?? null,
+        sentAt: report?.sent_at ?? null,
+      };
+    })
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.client.localeCompare(b.client, "tr"));
+}
+
+// Bir hizmette bir ay içinde kimin ne kadar çalıştığı. tasks.view izni olmayan yalnızca kendi süresini görür.
+export async function listServiceTime(serviceId: string, month: string) {
+  const supabase = await createClient();
+  const [year, m] = month.split("-").map(Number);
+  const end = new Date(Date.UTC(year, m, 0)).toISOString().slice(0, 10);
+  const rows = check(
+    await supabase
+      .from("time_entries")
+      .select("minutes, profile_id, profiles!time_entries_profile_id_fkey(full_name, email)")
+      .eq("client_service_id", serviceId)
+      .gte("entry_date", `${month}-01`)
+      .lte("entry_date", end)
+      .is("archived_at", null)
+      .limit(5000),
+  ) ?? [];
+  const byPerson = new Map<string, { name: string; minutes: number }>();
+  for (const row of rows) {
+    const current = byPerson.get(row.profile_id) ?? { name: personName(row.profiles), minutes: 0 };
+    current.minutes += row.minutes;
+    byPerson.set(row.profile_id, current);
+  }
+  return [...byPerson.values()].sort((a, b) => b.minutes - a.minutes);
 }
 
 // Bir müşterinin açık görevleri (müşteri sayfası için).

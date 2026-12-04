@@ -31,18 +31,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const user = await requireUser();
   const { id } = await params;
   if (!isUuid(id) || !can(user, "sales.view")) notFound();
-  const detail = await getLead(id);
-  if (!detail) notFound();
-  const { lead, activities, services, offers } = detail;
   const canManage = can(user, "sales.manage");
-
-  const [stages, sources, owners, catalog, clients] = await Promise.all([
+  const [detail, stages, sources, owners, catalog, clients] = await Promise.all([
+    getLead(id),
     listItems("lead_stages"),
     listItems("client_sources"),
     canManage ? listActiveProfiles() : Promise.resolve([]),
     canManage ? listCatalog() : Promise.resolve([]),
     canManage ? listClientOptions() : Promise.resolve([]),
   ]);
+  if (!detail) notFound();
+  const { lead, activities, services, offers } = detail;
   const stage = stages.find((s) => s.id === lead.stage_id);
 
   return (

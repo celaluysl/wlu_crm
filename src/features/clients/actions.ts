@@ -45,6 +45,8 @@ function clientFields(formData: FormData) {
       address: textOrNull(formData, "address"),
       notes: textOrNull(formData, "notes"),
       default_vat_rate: vat,
+      level: ["A", "B", "C"].includes(text(formData, "level")) ? text(formData, "level") : null,
+      sector: textOrNull(formData, "sector"),
     },
   } as const;
 }
@@ -147,6 +149,11 @@ function serviceFields(formData: FormData) {
   const dueText = text(formData, "payment_due_days");
   const dueDays = dueText ? intOrNull(formData, "payment_due_days") : 0;
   if (dueDays === null || dueDays > 365) return { error: "Ödeme vadesi 0 ile 365 gün arasında olmalı." } as const;
+  const reportText = text(formData, "report_day");
+  const reportDay = reportText ? intOrNull(formData, "report_day") : null;
+  if (reportText && (reportDay === null || reportDay < 1 || reportDay > 28)) {
+    return { error: "Rapor günü 1 ile 28 arasında olmalı." } as const;
+  }
   return {
     values: {
       name: textOrNull(formData, "name"),
@@ -159,6 +166,8 @@ function serviceFields(formData: FormData) {
       payment_due_days: dueDays,
       bills_at: text(formData, "bills_at") === "period_end" ? "period_end" : "period_start",
       is_white_label: formData.get("is_white_label") === "on",
+      report_required: formData.get("report_required") === "on",
+      report_day: reportDay,
     },
   } as const;
 }
@@ -397,4 +406,60 @@ export async function renewHosting(_prev: ActionState, formData: FormData): Prom
   if (!updated?.length) return { error: "Yenileme tarihi değiştirilemedi; izniniz olmayabilir." };
   revalidatePath("/hosting");
   return { success: "Yenileme tarihi bir yıl ileri alındı." };
+}
+
+// --- Görüşme kaydı -----------------------------------------------------------
+
+const INTERACTION_KINDS = ["meeting", "call", "email", "other"];
+
+export async function addInteraction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const clientId = uuidOrNull(formData, "client_id");
+  const date = dateOrNull(formData, "occurred_on");
+  const summary = text(formData, "summary");
+  const kind = text(formData, "kind");
+  if (!clientId) return { error: "Geçersiz istek." };
+  if (!date) return { error: "Tarih gerekli." };
+  if (!summary) return { error: "Ne konuşulduğunu yazın." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("client_interactions").insert({
+    client_id: clientId,
+    kind: INTERACTION_KINDS.includes(kind) ? kind : "meeting",
+    occurred_on: date,
+    profile_id: uuidOrNull(formData, "profile_id") ?? user.id,
+    summary,
+    next_step: textOrNull(formData, "next_step"),
+  });
+  if (error) return { error: describeDbError(error, "Görüşme kaydedilemedi.") };
+
+  // Sonraki adım için tarih verildiyse görüşen kişiye hatırlatma kurulur.
+  const followUp = dateOrNull(formData, "follow_up_on");
+  const nextStep = textOrNull(formData, "next_step");
+  if (followUp) {
+    const { error: reminderError } = await supabase.from("reminders").insert({
+      profile_id: uuidOrNull(formData, "profile_id") ?? user.id,
+      client_id: clientId,
+      remind_on: followUp,
+      note: nextStep ?? `Görüşme sonrası takip: ${summary.slice(0, 120)}`,
+    });
+    if (reminderError) {
+      revalidatePath(`/musteriler/${clientId}`);
+      return { error: `Görüşme kaydedildi ama hatırlatma kurulamadı: ${describeDbError(reminderError, "bilinmeyen hata")}` };
+    }
+  }
+  revalidatePath(`/musteriler/${clientId}`);
+  revalidatePath("/", "layout");
+  return { success: followUp ? "Görüşme kaydedildi, hatırlatma kuruldu." : "Görüşme kaydedildi." };
+}
+
+export async function archiveInteraction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  const clientId = uuidOrNull(formData, "client_id");
+  if (!id || !clientId) return { error: "Geçersiz istek." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("client_interactions").update({ archived_at: now() }).eq("id", id).select("id");
+  if (error) return { error: describeDbError(error, "Görüşme kaldırılamadı.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  revalidatePath(`/musteriler/${clientId}`);
 }

@@ -46,7 +46,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
 
       {canManage ? (
         <div className="mb-6">
-          <Card title="Yeni tahsilat">
+          <Card title="Yeni tahsilat" id="yeni">
             {accountOptions.length === 0 ? (
               <Empty>Önce Kasa sayfasından bir kasa açın.</Empty>
             ) : (

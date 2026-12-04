@@ -67,7 +67,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           </div>
         ) : (
           <div className="mb-6 grid gap-6 xl:grid-cols-2">
-            <Card title="Yeni gider">
+            <Card title="Yeni gider" id="yeni">
               <ActionForm action={createExpense} className="flex flex-col gap-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field id="description" label="Açıklama" required />

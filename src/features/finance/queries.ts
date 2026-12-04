@@ -60,13 +60,13 @@ export async function listReceivables(month: string) {
   const { start } = monthBounds(month);
   const columns =
     "id, client_id, period_month, due_date, account_kind, net_amount, vat_rate, vat_amount, gross_amount, description, cancelled_at, source, clients(name), invoice_receivables(invoices(number))";
-  const rows = check(
-    await supabase.from("receivables").select(columns).lte("period_month", start).order("due_date").limit(2000),
-  ) ?? [];
+  const [receivableRows, balanceRows] = await Promise.all([
+    supabase.from("receivables").select(columns).lte("period_month", start).order("due_date").limit(2000),
+    supabase.from("receivable_balances").select("receivable_id, allocated_amount, remaining_amount, status"),
+  ]);
+  const rows = check(receivableRows) ?? [];
   if (rows.length === 0) return [];
-  const balances = check(
-    await supabase.from("receivable_balances").select("receivable_id, allocated_amount, remaining_amount, status"),
-  ) ?? [];
+  const balances = check(balanceRows) ?? [];
   const byId = new Map(balances.map((b) => [b.receivable_id, b]));
   return rows
     .map((row) => {
@@ -181,17 +181,17 @@ export async function listVendors() {
 export async function listVendorAccruals(month: string) {
   const supabase = await createClient();
   const { start } = monthBounds(month);
-  const rows = check(
-    await supabase
+  const [accrualRows, balanceRows] = await Promise.all([
+    supabase
       .from("vendor_accruals")
       .select("id, vendor_id, period_month, amount, account_kind, description, cancelled_at, vendors(name)")
       .lte("period_month", start)
       .order("period_month"),
-  ) ?? [];
+    supabase.from("vendor_accrual_balances").select("vendor_accrual_id, paid_amount, remaining_amount, status"),
+  ]);
+  const rows = check(accrualRows) ?? [];
   if (rows.length === 0) return [];
-  const balances = check(
-    await supabase.from("vendor_accrual_balances").select("vendor_accrual_id, paid_amount, remaining_amount, status"),
-  ) ?? [];
+  const balances = check(balanceRows) ?? [];
   const byId = new Map(balances.map((b) => [b.vendor_accrual_id, b]));
   return rows
     .map((row) => ({
@@ -236,17 +236,17 @@ export async function listSalaries() {
 export async function listPayroll(month: string) {
   const supabase = await createClient();
   const { start } = monthBounds(month);
-  const rows = check(
-    await supabase
+  const [entryRows, balanceRows] = await Promise.all([
+    supabase
       .from("payroll_entries")
       .select("id, profile_id, period_month, amount, account_kind, description, source, cancelled_at, profiles!payroll_entries_profile_id_fkey(full_name, email)")
       .lte("period_month", start)
       .order("period_month"),
-  ) ?? [];
+    supabase.from("payroll_entry_balances").select("payroll_entry_id, paid_amount, remaining_amount, status"),
+  ]);
+  const rows = check(entryRows) ?? [];
   if (rows.length === 0) return [];
-  const balances = check(
-    await supabase.from("payroll_entry_balances").select("payroll_entry_id, paid_amount, remaining_amount, status"),
-  ) ?? [];
+  const balances = check(balanceRows) ?? [];
   const byId = new Map(balances.map((b) => [b.payroll_entry_id, b]));
   return rows
     .map((row) => ({

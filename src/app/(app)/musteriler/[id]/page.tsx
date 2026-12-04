@@ -8,16 +8,27 @@ import { Badge, Card, Empty } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { addClientService, addContact, updateClientRecord, updateContact } from "@/features/clients/actions";
+import { TextAreaField } from "@/components/ui/textarea-field";
+import {
+  addClientService,
+  addContact,
+  addInteraction,
+  archiveInteraction,
+  updateClientRecord,
+  updateContact,
+} from "@/features/clients/actions";
 import { ClientFields } from "@/features/clients/client-fields";
 import {
+  clientCompleteness,
   getClient,
   listActiveProfiles,
   listCatalog,
   listClientServices,
   listContacts,
+  listInteractions,
 } from "@/features/clients/queries";
 import { FilesCard } from "@/features/files/files-card";
+import { createReminder } from "@/features/tasks/actions";
 import { TASK_STATUS } from "@/features/tasks/labels";
 import { listClientTasks } from "@/features/tasks/queries";
 import { BILLING_PERIODS } from "@/features/settings/lists";
@@ -37,18 +48,24 @@ import {
 
 export const metadata: Metadata = { title: "Müşteri" };
 
+const INTERACTION_KINDS = [
+  { value: "meeting", label: "Toplantı" },
+  { value: "call", label: "Telefon" },
+  { value: "email", label: "E-posta" },
+  { value: "other", label: "Diğer" },
+];
+
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const client = await getClient(id);
-  if (!client) notFound();
-
   const canManage = can(user, "clients.manage");
   const canPrice = can(user, "prices.manage");
   const canUninvoiced = can(user, "finance.uninvoiced");
 
-  const [contacts, services, types, sources, owners, catalog, tasks] = await Promise.all([
+  // Hepsi birlikte istenir; müşteri yoksa ötekiler boş döner.
+  const [client, contacts, services, types, sources, owners, catalog, tasks, interactions] = await Promise.all([
+    getClient(id),
     listContacts(id),
     listClientServices(id),
     listItems("client_types"),
@@ -56,7 +73,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     listActiveProfiles(),
     canManage ? listCatalog() : Promise.resolve([]),
     listClientTasks(id),
+    listInteractions(id),
   ]);
+  if (!client) notFound();
+  const completeness = clientCompleteness({ ...client, contactCount: contacts.length, serviceCount: services.length });
   const toOptions = (items: { id: string; name: string }[]) => items.map((i) => ({ value: i.id, label: i.name }));
 
   return (
@@ -66,7 +86,26 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           ← Müşteriler
         </Link>
       </p>
-      <PageHeader title={client.name} description={client.legal_name ?? undefined} />
+      <PageHeader
+        title={client.name}
+        description={
+          [client.legal_name, client.level ? `${client.level} seviye` : null, client.sector].filter(Boolean).join(" · ") || undefined
+        }
+      />
+      <div className="mb-6 rounded-lg border border-slate-200 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="font-medium text-slate-900">Kart doluluğu %{completeness.percent}</span>
+          <span className="text-xs text-slate-500">
+            {completeness.missing.length === 0 ? "Bütün bilgiler girilmiş." : `Eksik: ${completeness.missing.join(", ")}`}
+          </span>
+        </div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200" role="presentation">
+          <div
+            className={`h-full rounded-full ${completeness.percent >= 80 ? "bg-emerald-600" : completeness.percent >= 50 ? "bg-amber-500" : "bg-rose-500"}`}
+            style={{ width: `${completeness.percent}%` }}
+          />
+        </div>
+      </div>
 
       <div className="flex flex-col gap-6">
         <Card title={`Hizmetler (${services.length})`}>
@@ -217,6 +256,62 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </li>
             ))}
           </ul>
+        </Card>
+
+        <Card title={`Görüşmeler (${interactions.length})`}>
+          {interactions.length === 0 ? <Empty>Henüz görüşme kaydı yok.</Empty> : null}
+          <ul className="divide-y divide-slate-200 text-sm">
+            {interactions.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="text-xs text-slate-500">
+                    {formatDate(item.occurredOn)} · {INTERACTION_KINDS.find((k) => k.value === item.kind)?.label ?? item.kind} · {item.person}
+                  </span>
+                  <span className="block whitespace-pre-wrap text-slate-800">{item.summary}</span>
+                  {item.nextStep ? <span className="block text-xs text-slate-600">Sonraki adım: {item.nextStep}</span> : null}
+                </span>
+                {canManage || item.createdBy === user.id ? (
+                  <ActionForm action={archiveInteraction}>
+                    <input type="hidden" name="id" value={item.id} />
+                    <input type="hidden" name="client_id" value={id} />
+                    <button type="submit" className="text-xs text-slate-400 hover:text-slate-900" aria-label="Görüşme kaydını kaldır">
+                      Kaldır
+                    </button>
+                  </ActionForm>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <ActionForm action={addInteraction} className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-3">
+            <input type="hidden" name="client_id" value={id} />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <SelectField id="interaction_kind" name="kind" label="Tür" options={INTERACTION_KINDS} defaultValue="meeting" />
+              <Field id="occurred_on" label="Tarih" type="date" defaultValue={today()} required />
+              <SelectField id="interaction_profile" name="profile_id" label="Kim görüştü" options={owners} defaultValue={user.id} />
+            </div>
+            <TextAreaField id="summary" label="Ne konuşuldu" required />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <Field id="next_step" label="Sonraki adım" />
+              </div>
+              <Field id="follow_up_on" label="Hatırlatma tarihi" type="date" hint="Girilirse görüşen kişiye hatırlatma kurulur." />
+            </div>
+            <div>
+              <SubmitButton size="sm">Görüşmeyi kaydet</SubmitButton>
+            </div>
+          </ActionForm>
+        </Card>
+
+        <Card title="Hatırlatma kur">
+          <ActionForm action={createReminder} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="client_id" value={id} />
+            <Field id="reminder_note" name="note" label="Not" required />
+            <Field id="remind_on" label="Tarih" type="date" defaultValue={today()} required />
+            <SelectField id="reminder_profile" name="profile_id" label="Kime" options={owners} defaultValue={user.id} />
+            <SubmitButton variant="secondary" size="sm" className="mb-1">
+              Hatırlat
+            </SubmitButton>
+          </ActionForm>
         </Card>
 
         <Card title={`Yetkililer (${contacts.length})`}>

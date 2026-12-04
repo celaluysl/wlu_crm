@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { SummaryStrip } from "@/components/ui/summary";
 import { ActionForm } from "@/components/ui/action-form";
 import { Empty } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -36,9 +37,28 @@ export default async function LeadsPage() {
   return (
     <>
       <PageHeader title="Satış" description={`${leads.length} lead`} />
+      <SummaryStrip
+        items={[
+          { label: "Açık lead", value: String(leads.length) },
+          {
+            label: "Sorumlusu olmayan",
+            value: String(leads.filter((l) => !l.owner).length),
+            tone: leads.some((l) => !l.owner) ? "warn" : undefined,
+          },
+          {
+            label: "İletişim bilgisi olmayan",
+            value: String(leads.filter((l) => !l.contact).length),
+            tone: leads.some((l) => !l.contact) ? "warn" : undefined,
+          },
+          {
+            label: stages[0] ? `“${stages[0].name}” aşamasında bekleyen` : "İlk aşamada bekleyen",
+            value: String(stages[0] ? leads.filter((l) => l.stageId === stages[0].id).length : 0),
+          },
+        ]}
+      />
 
       {canManage ? (
-        <details className="mb-6 rounded-lg border border-slate-200 p-4">
+        <details id="yeni" className="mb-6 scroll-mt-4 rounded-lg border border-slate-200 p-4">
           <summary className="cursor-pointer text-sm font-medium text-slate-900">Yeni lead</summary>
           <ActionForm action={createLead} className="mt-3 flex flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

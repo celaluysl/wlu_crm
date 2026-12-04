@@ -5,6 +5,12 @@ import type { Tables } from "@/lib/supabase/database.types";
 
 type Option = { value: string; label: string };
 
+const LEVELS = [
+  { value: "A", label: "A" },
+  { value: "B", label: "B" },
+  { value: "C", label: "C" },
+];
+
 export function ClientFields({
   client,
   types,
@@ -32,6 +38,8 @@ export function ClientFields({
       />
       <SelectField id="client_type_id" label="Tür" options={types} placeholder="Seçilmedi" defaultValue={client?.client_type_id ?? ""} />
       <SelectField id="client_source_id" label="Kaynak" options={sources} placeholder="Seçilmedi" defaultValue={client?.client_source_id ?? ""} />
+      <SelectField id="level" label="Seviye" options={LEVELS} placeholder="Seçilmedi" defaultValue={client?.level ?? ""} />
+      <Field id="sector" label="Sektör" defaultValue={client?.sector ?? ""} />
       <Field id="email" label="E-posta" type="email" defaultValue={client?.email ?? ""} />
       <Field id="phone" label="Telefon" defaultValue={client?.phone ?? ""} />
       <div className="sm:col-span-2">

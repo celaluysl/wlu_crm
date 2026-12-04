@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { SummaryStrip } from "@/components/ui/summary";
 import { Badge, Card, Empty } from "@/components/ui/card";
 import { listAllServices } from "@/features/clients/queries";
 import { can, requireUser } from "@/lib/auth/current-user";
@@ -21,6 +22,7 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
   const monthly = shown
     .filter((s) => s.billingPeriod === "monthly" && s.status === "active" && s.price)
     .reduce((sum, s) => sum + (s.price?.amount ?? 0), 0);
+  const running = live.filter((s) => s.status === "active");
   const href = (t: string | null) => {
     const query = new URLSearchParams();
     if (t) query.set("tur", t);
@@ -36,6 +38,26 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Hizmetler"
         description="Bütün müşterilerin hizmetleri, türe göre. Hosting kayıtları ayrı sayfadadır. Yeni hizmet müşteri sayfasından eklenir."
+      />
+      <SummaryStrip
+        items={[
+          { label: "Süren hizmet", value: String(running.length) },
+          {
+            label: "Sorumlusu olmayan",
+            value: String(running.filter((s) => !s.owner).length),
+            tone: running.some((s) => !s.owner) ? "warn" : undefined,
+          },
+          ...(can(user, "prices.view")
+            ? [
+                {
+                  label: "Fiyatı olmayan",
+                  value: String(running.filter((s) => !s.price).length),
+                  tone: running.some((s) => !s.price) ? ("bad" as const) : undefined,
+                },
+              ]
+            : []),
+          { label: "Durdurulmuş", value: String(live.filter((s) => s.status === "paused").length) },
+        ]}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href={href(null)} className={tab(type === null)}>

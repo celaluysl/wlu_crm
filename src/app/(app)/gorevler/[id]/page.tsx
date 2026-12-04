@@ -18,8 +18,11 @@ import {
   addTimeEntry,
   archiveTask,
   archiveTimeEntry,
+  createReminder,
   removeTaskPart,
   setTaskStatus,
+  startTimer,
+  stopTimer,
   toggleChecklistItem,
   updateTask,
 } from "@/features/tasks/actions";
@@ -31,7 +34,9 @@ import {
   TASK_STATUS,
   TASK_STATUS_OPTIONS,
 } from "@/features/tasks/labels";
+import { getRunningTimer } from "@/features/notifications/queries";
 import { getTask, listLabels, listServiceOptions } from "@/features/tasks/queries";
+import { Elapsed } from "@/features/tasks/timer-chip";
 import { requireUser } from "@/lib/auth/current-user";
 import { isUuid } from "@/lib/forms";
 import { formatDate, formatDateTime, today } from "@/lib/format";
@@ -56,7 +61,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const user = await requireUser();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const [task, services, people, labels] = await Promise.all([getTask(id), listServiceOptions(), listActiveProfiles(), listLabels()]);
+  const [task, services, people, labels, timer] = await Promise.all([
+    getTask(id),
+    listServiceOptions(),
+    listActiveProfiles(),
+    listLabels(),
+    getRunningTimer(),
+  ]);
   if (!task) notFound();
   const status = TASK_STATUS[task.status] ?? TASK_STATUS.todo;
   const freeLabels = labels.filter((l) => !task.labels.some((tl) => tl.label_id === l.id));
@@ -150,6 +161,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             <ActionForm action={addComment} className="mt-3 flex flex-col gap-2">
               <input type="hidden" name="task_id" value={task.id} />
               <TextAreaField id="body" label="Yorum yaz" required />
+              <p className="text-xs text-slate-500">Birinden bahsetmek için @Ad yazın; o kişiye bildirim gider.</p>
               <div>
                 <SubmitButton size="sm">Gönder</SubmitButton>
               </div>
@@ -276,6 +288,34 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 </li>
               ))}
             </ul>
+            <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+              {timer?.taskId === task.id ? (
+                <ActionForm action={stopTimer} className="flex flex-wrap items-center justify-between gap-2">
+                  <input type="hidden" name="id" value={timer.id} />
+                  <input type="hidden" name="task_id" value={task.id} />
+                  <span className="text-sm text-emerald-800">
+                    Sayaç çalışıyor · <Elapsed startedAt={timer.startedAt} />
+                  </span>
+                  <SubmitButton size="sm">Durdur ve kaydet</SubmitButton>
+                </ActionForm>
+              ) : timer ? (
+                <p className="text-xs text-slate-600">
+                  Sayacınız başka bir görevde çalışıyor:{" "}
+                  <Link href={`/gorevler/${timer.taskId}`} className="underline underline-offset-2 hover:text-slate-900">
+                    {timer.title}
+                  </Link>
+                  . Önce onu durdurun.
+                </p>
+              ) : (
+                <ActionForm action={startTimer} className="flex flex-wrap items-center justify-between gap-2">
+                  <input type="hidden" name="task_id" value={task.id} />
+                  <span className="text-xs text-slate-600">Çalışmaya başlarken sayacı açın; durdurunca süre kendiliğinden yazılır.</span>
+                  <SubmitButton variant="secondary" size="sm">
+                    Sayacı başlat
+                  </SubmitButton>
+                </ActionForm>
+              )}
+            </div>
             <ActionForm action={addTimeEntry} className="mt-3 grid grid-cols-2 gap-2">
               <input type="hidden" name="task_id" value={task.id} />
               <Field id="entry_date" label="Tarih" type="date" defaultValue={today()} required />
@@ -289,6 +329,23 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 </SubmitButton>
               </div>
             </ActionForm>
+          </Card>
+
+          <Card title="Hatırlatma kur">
+            <ActionForm action={createReminder} className="grid grid-cols-2 gap-2">
+              <input type="hidden" name="task_id" value={task.id} />
+              <Field id="remind_on" label="Tarih" type="date" defaultValue={today()} required />
+              <SelectField id="reminder_profile" name="profile_id" label="Kime" options={people} defaultValue={user.id} />
+              <div className="col-span-2">
+                <Field id="reminder_note" name="note" label="Not" defaultValue={task.title} required />
+              </div>
+              <div className="col-span-2">
+                <SubmitButton variant="secondary" size="sm">
+                  Hatırlat
+                </SubmitButton>
+              </div>
+            </ActionForm>
+            <p className="mt-2 text-xs text-slate-500">Günü gelince Bildirimler sayfasında görünür.</p>
           </Card>
         </div>
       </div>

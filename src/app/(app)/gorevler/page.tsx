@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { SummaryStrip } from "@/components/ui/summary";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, Empty } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -44,6 +45,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       : scope === "week"
         ? mine.filter((t) => t.status !== "done" && t.dueDate !== null && t.dueDate <= weekEnd)
         : mine;
+  const openMine = mine.filter((t) => t.status !== "done");
+  const unassigned = tasks.filter((t) => t.status !== "done" && t.assignees.length === 0).length;
   const month = day.slice(0, 7);
   const tab = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm ${active ? "bg-slate-900 text-white" : "border border-slate-300 text-slate-700 hover:bg-slate-50"}`;
@@ -51,6 +54,24 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Görevler" description="Bana verilen ve benim açtığım görevler. Biten görevler 14 gün sonra panodan düşer." />
+      <SummaryStrip
+        items={[
+          { label: "Açık görevim", value: String(openMine.length), href: "/gorevler" },
+          {
+            label: "Gecikmiş",
+            value: String(openMine.filter((t) => t.dueDate !== null && t.dueDate < day).length),
+            tone: openMine.some((t) => t.dueDate !== null && t.dueDate < day) ? "bad" : undefined,
+            href: "/gorevler?kapsam=hafta",
+          },
+          { label: "Bugün teslim", value: String(openMine.filter((t) => t.dueDate === day).length), href: "/gorevler?kapsam=hafta" },
+          {
+            label: "Görevlisi olmayan (görebildiklerim)",
+            value: String(unassigned),
+            tone: unassigned > 0 ? "warn" : undefined,
+            href: "/gorevler?kapsam=hepsi",
+          },
+        ]}
+      />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href="/gorevler" className={tab(scope === "mine")}>
           Benim görevlerim
@@ -64,7 +85,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="flex flex-col gap-6">
-        <Card title="Yeni görev">
+        <Card title="Yeni görev" id="yeni-gorev">
           <ActionForm action={createTask} className="flex flex-wrap items-end gap-2">
             <Field id="title" label="Başlık" required />
             <SelectField id="client_service_id" label="Hizmet" options={services} placeholder="Hizmete bağlı değil" />

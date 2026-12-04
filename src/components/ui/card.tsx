@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-export function Card({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export function Card({ title, aside, id, children }: { title: string; aside?: ReactNode; id?: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-slate-200 p-4">
+    <section id={id} className="scroll-mt-4 rounded-lg border border-slate-200 p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {aside}

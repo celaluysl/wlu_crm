@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/ui/action-form";
 import { requireUser } from "@/lib/auth/current-user";
 import { dateOrNull, describeDbError, intOrNull, NO_PERMISSION, text, textOrNull, uuidOrNull } from "@/lib/forms";
+import { mailProfiles } from "@/lib/mail";
 import { createClient } from "@/lib/supabase/server";
 import { LABEL_COLORS, REPORT_STATUS, TASK_PRIORITY, TASK_STATUS } from "./labels";
 
@@ -24,7 +25,7 @@ const priorityOf = (formData: FormData) => {
 // --- Görev -------------------------------------------------------------------
 
 export async function createTask(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const title = text(formData, "title");
   if (!title) return { error: "Görev başlığı gerekli." };
   const supabase = await createClient();
@@ -47,6 +48,9 @@ export async function createTask(_prev: ActionState, formData: FormData): Promis
       refresh();
       return { error: `Görev açıldı ama görevli yazılamadı: ${describeDbError(assignError, "bilinmeyen hata")}` };
     }
+  }
+  if (assignee && assignee !== user.id) {
+    await mailProfiles([assignee], `Size bir görev verildi: ${title}`, [`${user.fullName || "Bir ekip arkadaşınız"} size bir görev verdi.`, title], `/gorevler/${data.id}`);
   }
   refresh();
   return { success: "Görev açıldı." };
@@ -105,7 +109,7 @@ export async function archiveTask(_prev: ActionState, formData: FormData): Promi
 // --- Görevin parçaları -------------------------------------------------------
 
 export async function addAssignee(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const taskId = uuidOrNull(formData, "task_id");
   const profileId = uuidOrNull(formData, "profile_id");
   if (!taskId) return { error: "Geçersiz istek." };
@@ -113,6 +117,15 @@ export async function addAssignee(_prev: ActionState, formData: FormData): Promi
   const supabase = await createClient();
   const { error } = await supabase.from("task_assignees").insert({ task_id: taskId, profile_id: profileId });
   if (error) return { error: error.code === "23505" ? "Bu kişi zaten görevli." : describeDbError(error, "Görevli eklenemedi.") };
+  if (profileId !== user.id) {
+    const { data: task } = await supabase.from("tasks").select("title").eq("id", taskId).maybeSingle();
+    await mailProfiles(
+      [profileId],
+      `Size bir görev verildi: ${task?.title ?? ""}`,
+      [`${user.fullName || "Bir ekip arkadaşınız"} size bir görev verdi.`, task?.title ?? ""],
+      `/gorevler/${taskId}`,
+    );
+  }
   refresh(taskId);
 }
 
@@ -134,16 +147,38 @@ export async function removeTaskPart(_prev: ActionState, formData: FormData): Pr
   refresh(taskId);
 }
 
+// "@Ad", "@Soyad" ya da "@AdSoyad" yazılan kişileri bulur. Aynı adı taşıyan birden çok kişi varsa hepsi sayılır.
+const fold = (value: string) => value.toLocaleLowerCase("tr").replace(/\s+/g, "");
+function mentionedIds(body: string, people: { id: string; full_name: string }[]) {
+  const tokens = new Set([...body.matchAll(/@([\p{L}\d._-]+)/gu)].map((match) => fold(match[1])));
+  if (tokens.size === 0) return [];
+  return people
+    .filter((person) => {
+      const parts = person.full_name.trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return false;
+      return [fold(person.full_name), fold(parts[0]), fold(parts[parts.length - 1])].some((name) => tokens.has(name));
+    })
+    .map((person) => person.id);
+}
+
 export async function addComment(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const taskId = uuidOrNull(formData, "task_id");
   const body = text(formData, "body");
   if (!taskId) return { error: "Geçersiz istek." };
   if (!body) return { error: "Yorum boş olamaz." };
   const supabase = await createClient();
-  const { error } = await supabase.from("task_comments").insert({ task_id: taskId, body });
+  const { data, error } = await supabase.from("task_comments").insert({ task_id: taskId, body }).select("id").single();
   if (error) return { error: describeDbError(error, "Yorum eklenemedi.") };
   refresh(taskId);
+  if (!body.includes("@")) return;
+  const { data: people } = await supabase.from("profiles").select("id, full_name").eq("is_active", true).is("archived_at", null);
+  const ids = mentionedIds(body, people ?? []).filter((id) => id !== user.id).slice(0, 20);
+  if (ids.length === 0) return;
+  const { error: notifyError } = await supabase.rpc("notify_mentions", { p_comment_id: data.id, p_profile_ids: ids });
+  if (notifyError) return { error: `Yorum eklendi ama bildirim gönderilemedi: ${describeDbError(notifyError, "bilinmeyen hata")}` };
+  await mailProfiles(ids, `${user.fullName || "Bir ekip arkadaşınız"} bir yorumda sizden bahsetti`, [body], `/gorevler/${taskId}`);
+  revalidatePath("/", "layout");
 }
 
 export async function addChecklistItem(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -206,6 +241,33 @@ export async function addTimeEntry(_prev: ActionState, formData: FormData): Prom
     .insert({ profile_id: user.id, task_id: taskId, entry_date: date, minutes, notes: textOrNull(formData, "notes") });
   if (error) return { error: describeDbError(error, "Süre yazılamadı.") };
   refresh(taskId);
+}
+
+// Sayaç: kişi başına aynı anda bir tane çalışır. Durunca süre kaydına yazılır.
+export async function startTimer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const taskId = uuidOrNull(formData, "task_id");
+  if (!taskId) return { error: "Geçersiz istek." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("task_timers").insert({ profile_id: user.id, task_id: taskId });
+  if (error) {
+    return { error: error.code === "23505" ? "Çalışan bir sayacınız var; önce onu durdurun." : describeDbError(error, "Sayaç başlatılamadı.") };
+  }
+  refresh(taskId);
+  revalidatePath("/", "layout");
+}
+
+export async function stopTimer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  if (!id) return { error: "Geçersiz istek." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("stop_task_timer", { p_timer_id: id });
+  if (error) return { error: describeDbError(error, "Sayaç durdurulamadı.") };
+  refresh(uuidOrNull(formData, "task_id"));
+  revalidatePath("/sureler");
+  revalidatePath("/", "layout");
+  return { success: `${data} dakika yazıldı.` };
 }
 
 export async function archiveTimeEntry(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -325,4 +387,46 @@ export async function updateReport(_prev: ActionState, formData: FormData): Prom
   if (error) return { error: describeDbError(error, "Rapor güncellenemedi.") };
   if (data.length === 0) return { error: NO_PERMISSION };
   refresh();
+}
+
+// --- Hatırlatma --------------------------------------------------------------
+
+export async function createReminder(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const note = text(formData, "note");
+  const date = dateOrNull(formData, "remind_on");
+  if (!note) return { error: "Hatırlatma notu gerekli." };
+  if (!date) return { error: "Tarih gerekli." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("reminders").insert({
+    profile_id: uuidOrNull(formData, "profile_id") ?? user.id,
+    client_id: uuidOrNull(formData, "client_id"),
+    client_service_id: uuidOrNull(formData, "client_service_id"),
+    task_id: uuidOrNull(formData, "task_id"),
+    remind_on: date,
+    note,
+  });
+  if (error) return { error: describeDbError(error, "Hatırlatma kurulamadı.") };
+  revalidatePath("/", "layout");
+  return { success: "Hatırlatma kuruldu." };
+}
+
+// intent: "done" tamamlar, "archive" kaldırır, "snooze" bir gün erteler.
+export async function updateReminder(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  const intent = text(formData, "intent");
+  if (!id) return { error: "Geçersiz istek." };
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const values =
+    intent === "archive"
+      ? { archived_at: now() }
+      : intent === "snooze"
+        ? { remind_on: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(tomorrow) }
+        : { done_at: now() };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("reminders").update(values).eq("id", id).select("id");
+  if (error) return { error: describeDbError(error, "Hatırlatma güncellenemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  revalidatePath("/", "layout");
 }
