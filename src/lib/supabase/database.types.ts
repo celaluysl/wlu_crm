@@ -27,6 +27,7 @@ export type Database = {
           kind: string
           name: string
           notes: string | null
+          target_balance: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -41,6 +42,7 @@ export type Database = {
           kind: string
           name: string
           notes?: string | null
+          target_balance?: number | null
           updated_at?: string
         }
         Update: {
@@ -54,6 +56,7 @@ export type Database = {
           kind?: string
           name?: string
           notes?: string | null
+          target_balance?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -399,14 +402,17 @@ export type Database = {
         Row: {
           archived_at: string | null
           billing_period: string
+          bills_at: string
           client_id: string
           created_at: string
           created_by: string | null
           end_date: string | null
           id: string
+          is_white_label: boolean
           name: string | null
           notes: string | null
           owner_id: string | null
+          payment_due_days: number
           period_months: number | null
           service_id: string
           start_date: string
@@ -416,14 +422,17 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           billing_period: string
+          bills_at?: string
           client_id: string
           created_at?: string
           created_by?: string | null
           end_date?: string | null
           id?: string
+          is_white_label?: boolean
           name?: string | null
           notes?: string | null
           owner_id?: string | null
+          payment_due_days?: number
           period_months?: number | null
           service_id: string
           start_date: string
@@ -432,14 +441,17 @@ export type Database = {
         Update: {
           archived_at?: string | null
           billing_period?: string
+          bills_at?: string
           client_id?: string
           created_at?: string
           created_by?: string | null
           end_date?: string | null
           id?: string
+          is_white_label?: boolean
           name?: string | null
           notes?: string | null
           owner_id?: string | null
+          payment_due_days?: number
           period_months?: number | null
           service_id?: string
           start_date?: string
@@ -2923,7 +2935,9 @@ export type Database = {
           created_by: string | null
           day_of_month: number
           description: string
+          frequency: string
           id: string
+          is_active: boolean
           updated_at: string
           vat_amount: number
         }
@@ -2938,7 +2952,9 @@ export type Database = {
           created_by?: string | null
           day_of_month?: number
           description: string
+          frequency?: string
           id?: string
+          is_active?: boolean
           updated_at?: string
           vat_amount?: number
         }
@@ -2952,7 +2968,9 @@ export type Database = {
           created_by?: string | null
           day_of_month?: number
           description?: string
+          frequency?: string
           id?: string
+          is_active?: boolean
           updated_at?: string
           vat_amount?: number
         }
@@ -4260,12 +4278,49 @@ export type Database = {
         }
         Relationships: []
       }
+      expense_monthly_totals: {
+        Row: {
+          account_kind: string | null
+          category_id: string | null
+          entry_count: number | null
+          month: string | null
+          recurring_template_id: string | null
+          total: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_recurring_template_id_fkey"
+            columns: ["recurring_template_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_expense_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_totals: {
         Row: {
           gross_amount: number | null
           invoice_id: string | null
           net_amount: number | null
           vat_amount: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      ledger_monthly_totals: {
+        Row: {
+          account_kind: string | null
+          entry_type: string | null
+          month: string | null
+          total: number | null
         }
         ComputedFields: never
         Relationships: []
