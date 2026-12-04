@@ -29,7 +29,10 @@ export default async function OffersPage() {
 
   return (
     <>
-      <PageHeader title="Teklifler" description={`${offers.length} teklif`} />
+      <PageHeader
+        title="Teklifler"
+        description={`${offers.length} teklif${offers.some((o) => o.warning) ? ` · ${offers.filter((o) => o.warning).length} tanesi ilgi bekliyor` : ""}`}
+      />
       {canManage ? (
         <details className="mb-6 rounded-lg border border-slate-200 p-4">
           <summary className="cursor-pointer text-sm font-medium text-slate-900">Mevcut müşteriye yeni teklif</summary>
@@ -73,6 +76,7 @@ export default async function OffersPage() {
                     <td className="px-3 py-2 text-slate-700">{formatDate(offer.createdAt)}</td>
                     <td className="px-3 py-2">
                       <Badge className={status.className}>{status.label}</Badge>
+                      {offer.warning ? <span className="ml-2 text-xs font-medium text-rose-700">{offer.warning}</span> : null}
                     </td>
                   </tr>
                 );

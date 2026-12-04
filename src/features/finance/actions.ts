@@ -8,7 +8,7 @@ import type { TablesInsert } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
 const now = () => new Date().toISOString();
-const PAGES = ["/kasa", "/alacaklar", "/tahsilatlar", "/giderler", "/tedarikciler", "/maaslar", "/kapanis"];
+const PAGES = ["/kasa", "/faturalar", "/alacaklar", "/tahsilatlar", "/giderler", "/tedarikciler", "/maaslar", "/kapanis"];
 function refresh() {
   for (const page of PAGES) revalidatePath(page);
 }
@@ -650,4 +650,30 @@ export async function payProfit(_prev: ActionState, formData: FormData): Promise
     .insert({ profit_distribution_id: distributionId, account_id: accountId, payment_date: date, amount } as TablesInsert<"profit_payouts">);
   if (error) return { error: describeDbError(error, "Kâr payı ödenemedi.") };
   refresh();
+}
+
+// --- Faturalar ---------------------------------------------------------------
+
+// Fatura numarası, tarihi ve notu düzeltilir; iptal edilen faturanın alacakları serbest kalır.
+export async function updateInvoice(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const id = uuidOrNull(formData, "id");
+  if (!id) return { error: "Geçersiz istek." };
+  const supabase = await createClient();
+  let values: { number: string; issue_date: string; notes: string | null } | { cancelled_at: string };
+  if (formData.get("intent") === "cancel") {
+    values = { cancelled_at: now() };
+  } else {
+    const number = text(formData, "number");
+    const issueDate = dateOrNull(formData, "issue_date");
+    if (!number || !issueDate) return { error: "Fatura numarası ve tarihi gerekli." };
+    values = { number, issue_date: issueDate, notes: textOrNull(formData, "notes") };
+  }
+  const { data, error } = await supabase.from("invoices").update(values).eq("id", id).select("id");
+  if (error) {
+    return { error: error.code === "23505" ? "Bu numarayla başka bir fatura var." : describeDbError(error, "Fatura güncellenemedi.") };
+  }
+  if (data.length === 0) return { error: NO_PERMISSION };
+  refresh();
+  revalidatePath("/faturalar");
 }

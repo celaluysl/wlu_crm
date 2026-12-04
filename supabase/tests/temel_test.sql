@@ -78,7 +78,7 @@ select t.satir('authenticated yalnızca izin verilen fonksiyonları çağırabil
       'private.account_balance', 'public.generate_vendor_accruals', 'public.generate_payroll',
       'public.preview_period_close', 'public.close_period', 'public.reopen_period', 'public.set_partner_shares',
       'private.can_view_task', 'private.can_edit_task', 'public.generate_recurring_tasks',
-      'public.stop_task_timer', 'public.notify_mentions')$$);
+      'public.stop_task_timer', 'public.notify_mentions', 'public.reveal_credential')$$);
 select t.satir('anon hiçbir fonksiyonu çağıramaz', 0, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')$$);

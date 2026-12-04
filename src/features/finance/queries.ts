@@ -387,3 +387,65 @@ export async function listPartnerShares() {
     ) ?? []
   );
 }
+
+// --- Faturalar ---------------------------------------------------------------
+
+// Ayın faturaları (kesim tarihine göre), bağlı alacaklarıyla.
+export async function listInvoices(month: string) {
+  const supabase = await createClient();
+  const { start, end } = monthBounds(month);
+  const [invoiceRows, totalRows] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select(
+        "id, client_id, number, issue_date, notes, cancelled_at, clients(name), invoice_receivables(receivables(id, description, period_month, gross_amount))",
+      )
+      .gte("issue_date", start)
+      .lte("issue_date", end)
+      .order("issue_date", { ascending: false })
+      .order("number", { ascending: false }),
+    supabase.from("invoice_totals").select("invoice_id, net_amount, vat_amount, gross_amount"),
+  ]);
+  const totals = new Map((check(totalRows) ?? []).map((t) => [t.invoice_id, t]));
+  return (check(invoiceRows) ?? []).map((row) => ({
+    id: row.id,
+    clientId: row.client_id,
+    client: row.clients?.name ?? "—",
+    number: row.number,
+    issueDate: row.issue_date,
+    notes: row.notes,
+    cancelled: row.cancelled_at !== null,
+    net: Number(totals.get(row.id)?.net_amount ?? 0),
+    vat: Number(totals.get(row.id)?.vat_amount ?? 0),
+    gross: Number(totals.get(row.id)?.gross_amount ?? 0),
+    lines: row.invoice_receivables
+      .map((link) => link.receivables)
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .map((r) => ({ id: r.id, description: r.description, month: r.period_month.slice(0, 7), gross: Number(r.gross_amount) })),
+  }));
+}
+
+// Faturası kesilmemiş faturalı alacaklar: bu aya kadar doğmuş, iptal edilmemiş, bir faturaya bağlanmamış.
+export async function listUninvoicedReceivables(month: string) {
+  const supabase = await createClient();
+  const rows = check(
+    await supabase
+      .from("receivables")
+      .select("id, client_id, period_month, gross_amount, description, clients(name), invoice_receivables(id)")
+      .eq("account_kind", "invoiced")
+      .is("cancelled_at", null)
+      .lte("period_month", `${month}-01`)
+      .order("period_month")
+      .limit(2000),
+  ) ?? [];
+  return rows
+    .filter((r) => r.invoice_receivables === null)
+    .map((r) => ({
+      id: r.id,
+      clientId: r.client_id,
+      client: r.clients?.name ?? "—",
+      month: r.period_month.slice(0, 7),
+      gross: Number(r.gross_amount),
+      description: r.description,
+    }));
+}

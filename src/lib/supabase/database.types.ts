@@ -214,6 +214,84 @@ export type Database = {
           },
         ]
       }
+      client_credentials: {
+        Row: {
+          archived_at: string | null
+          client_id: string
+          client_service_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          notes: string | null
+          secret_cipher: string
+          title: string
+          updated_at: string
+          url: string | null
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_id: string
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          notes?: string | null
+          secret_cipher: string
+          title: string
+          updated_at?: string
+          url?: string | null
+          username?: string | null
+        }
+        Update: {
+          archived_at?: string | null
+          client_id?: string
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          notes?: string | null
+          secret_cipher?: string
+          title?: string
+          updated_at?: string
+          url?: string | null
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_credentials_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_credentials_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "client_credentials_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_credentials_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_interactions: {
         Row: {
           archived_at: string | null
@@ -804,6 +882,127 @@ export type Database = {
             columns: ["receivable_id"]
             isOneToOne: false
             referencedRelation: "receivables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_drafts: {
+        Row: {
+          archived_at: string | null
+          body: string
+          client_id: string
+          client_service_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          input_tokens: number | null
+          instructions: string | null
+          keyword: string | null
+          kind: string
+          model: string | null
+          output_tokens: number | null
+          topic: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          body?: string
+          client_id: string
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          input_tokens?: number | null
+          instructions?: string | null
+          keyword?: string | null
+          kind?: string
+          model?: string | null
+          output_tokens?: number | null
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          body?: string
+          client_id?: string
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          input_tokens?: number | null
+          instructions?: string | null
+          keyword?: string | null
+          kind?: string
+          model?: string | null
+          output_tokens?: number | null
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_drafts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_drafts_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "content_drafts_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_drafts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      credential_access_logs: {
+        Row: {
+          created_at: string
+          credential_id: string
+          id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credential_id: string
+          id?: string
+          profile_id: string
+        }
+        Update: {
+          created_at?: string
+          credential_id?: string
+          id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credential_access_logs_credential_id_fkey"
+            columns: ["credential_id"]
+            isOneToOne: false
+            referencedRelation: "client_credentials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credential_access_logs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2521,6 +2720,88 @@ export type Database = {
           },
         ]
       }
+      portal_links: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          label: string | null
+          revoked_at: string | null
+          show_finance: boolean
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          label?: string | null
+          revoked_at?: string | null
+          show_finance?: boolean
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          label?: string | null
+          revoked_at?: string | null
+          show_finance?: boolean
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portal_links_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      portal_visits: {
+        Row: {
+          created_at: string
+          id: string
+          portal_link_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          portal_link_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          portal_link_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portal_visits_portal_link_id_fkey"
+            columns: ["portal_link_id"]
+            isOneToOne: false
+            referencedRelation: "portal_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profile_roles: {
         Row: {
           created_at: string
@@ -3505,6 +3786,182 @@ export type Database = {
           },
         ]
       }
+      seo_backlinks: {
+        Row: {
+          anchor: string | null
+          archived_at: string | null
+          client_service_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          placed_on: string | null
+          source_url: string
+          status: string
+          target_url: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          anchor?: string | null
+          archived_at?: string | null
+          client_service_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          placed_on?: string | null
+          source_url: string
+          status?: string
+          target_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          anchor?: string | null
+          archived_at?: string | null
+          client_service_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          placed_on?: string | null
+          source_url?: string
+          status?: string
+          target_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_backlinks_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "seo_backlinks_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seo_backlinks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seo_keywords: {
+        Row: {
+          archived_at: string | null
+          client_service_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          keyword: string
+          search_volume: number | null
+          target_url: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_service_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          keyword: string
+          search_volume?: number | null
+          target_url?: string | null
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_service_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          keyword?: string
+          search_volume?: number | null
+          target_url?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_keywords_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "seo_keywords_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seo_keywords_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seo_rankings: {
+        Row: {
+          checked_on: string
+          created_at: string
+          created_by: string | null
+          id: string
+          keyword_id: string
+          position: number | null
+          updated_at: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          checked_on: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          keyword_id: string
+          position?: number | null
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          checked_on?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          keyword_id?: string
+          position?: number | null
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seo_rankings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seo_rankings_keyword_id_fkey"
+            columns: ["keyword_id"]
+            isOneToOne: false
+            referencedRelation: "seo_keywords"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_categories: {
         Row: {
           archived_at: string | null
@@ -3595,6 +4052,81 @@ export type Database = {
           },
           {
             foreignKeyName: "services_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_audits: {
+        Row: {
+          archived_at: string | null
+          client_id: string
+          client_service_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          issues: NonNullable<Json>
+          pages: NonNullable<Json>
+          pages_checked: number
+          score: number | null
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          client_id: string
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issues?: NonNullable<Json>
+          pages?: NonNullable<Json>
+          pages_checked?: number
+          score?: number | null
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          archived_at?: string | null
+          client_id?: string
+          client_service_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issues?: NonNullable<Json>
+          pages?: NonNullable<Json>
+          pages_checked?: number
+          score?: number | null
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_audits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_audits_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_statuses"
+            referencedColumns: ["client_service_id"]
+          },
+          {
+            foreignKeyName: "site_audits_client_service_id_fkey"
+            columns: ["client_service_id"]
+            isOneToOne: false
+            referencedRelation: "client_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_audits_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -4645,11 +5177,13 @@ export type Database = {
         Args: { p_comment_id: string; p_profile_ids: string[] }
         Returns: number
       }
+      portal_view: { Args: { p_token: string }; Returns: Json }
       preview_period_close: { Args: { p_month: string }; Returns: Json }
       reopen_period: {
         Args: { p_month: string; p_reason: string }
         Returns: undefined
       }
+      reveal_credential: { Args: { p_id: string }; Returns: string }
       set_partner_shares: {
         Args: { p_shares: Json; p_valid_from: string }
         Returns: undefined

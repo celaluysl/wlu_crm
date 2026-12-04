@@ -40,6 +40,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
     title: "Para",
     items: [
       { href: "/alacaklar", label: "Alacaklar", permission: "finance.view" },
+      { href: "/faturalar", label: "Faturalar", permission: "finance.view" },
       { href: "/tahsilatlar", label: "Tahsilatlar", permission: "finance.view" },
       { href: "/giderler", label: "Gider ve gelir", permission: "finance.view" },
       { href: "/tedarikciler", label: "Tedarikçiler", permission: "finance.view" },
