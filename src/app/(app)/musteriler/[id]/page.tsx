@@ -28,6 +28,8 @@ import {
   listInteractions,
 } from "@/features/clients/queries";
 import { FilesCard } from "@/features/files/files-card";
+import { PortalCard } from "@/features/portal/portal-card";
+import { VaultCard } from "@/features/vault/vault-card";
 import { createReminder } from "@/features/tasks/actions";
 import { TASK_STATUS } from "@/features/tasks/labels";
 import { listClientTasks } from "@/features/tasks/queries";
@@ -370,6 +372,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </details>
           ) : null}
         </Card>
+
+        <VaultCard user={user} clientId={id} />
+
+        <PortalCard user={user} clientId={id} />
 
         <FilesCard user={user} entityTable="clients" entityId={id} />
 

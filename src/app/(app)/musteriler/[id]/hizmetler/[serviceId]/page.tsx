@@ -92,6 +92,12 @@ export default async function ClientServicePage({
           description={`${periodLabel(service.billing_period, service.period_months)} · ${paymentTermLabel(service.bills_at, service.payment_due_days)} · ${formatDate(service.start_date)} – ${service.end_date ? formatDate(service.end_date) : "süresiz"}${service.is_white_label ? " · White-label" : ""}`}
         />
         <Badge className={`mt-1.5 ${status.className}`}>{status.label}</Badge>
+        <Link
+          href={`/musteriler/${clientId}/hizmetler/${serviceId}/seo`}
+          className="mt-1 ml-auto rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+        >
+          SEO takibi →
+        </Link>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">

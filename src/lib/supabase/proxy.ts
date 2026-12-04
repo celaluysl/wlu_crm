@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Oturum açmadan görülebilen adresler.
-const PUBLIC_PATHS = ["/giris", "/sifremi-unuttum", "/auth"];
+// "/portal": müşteriye verilen bağlantıyla açılan sayfa; erişimi adresteki anahtar belirler.
+const PUBLIC_PATHS = ["/giris", "/sifremi-unuttum", "/auth", "/portal"];
 
 export async function updateSession(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
