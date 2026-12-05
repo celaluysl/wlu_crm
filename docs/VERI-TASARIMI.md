@@ -312,7 +312,8 @@ Kullanıcıya sorulmadan verilen kararlar:
 ## 13. Henüz yapılmayanlar
 
 - Ay başında otomatik üretim (alacak, maaş, hakediş, tekrarlayan görev): yazıldı ve yerelde sınandı ama canlıya uygulanmadı; `supabase/taslak/` altında onay bekliyor.
-- Bildirim e-postaları yazıldı ama kapalı: `RESEND_API_KEY` ve `MAIL_FROM` tanımlanınca çalışır (bkz. bölüm 17).
+- Bildirim e-postaları yazıldı ama kapalı: Resend anahtarı ve gönderen adresi Ayarlar > Bağlantılar sayfasından girilince çalışır (bkz. bölüm 20).
+- Yapay zekâ ile taslak üretimi yazıldı ama kapalı: OpenRouter anahtarı aynı sayfadan girilince açılır (bkz. bölüm 22). Gerçek bir üretim henüz denenmedi.
 - Günü gelen hatırlatma için e-posta ve bildirim satırı: zamanlanmış iş gerektirir; otomatik üretimle birlikte yapılacak.
 - Arif ve Abdurrahman'ın gerçek e-postaları (Ekip sayfasındaki "E-postayı değiştir" ile girilir); sızdırılmış şifre koruması (Supabase panosundan açılır).
 - Dalın `main` ile birleştirilmesi ve canlıya alma.
@@ -429,3 +430,11 @@ Kullanıcı kararı: yapay zekâ ile içerik üretimi olacak; Claude API'si doğ
 4. **Hatalar.** Geçersiz anahtar (401), yetersiz bakiye (402), bulunamayan model (400/404), yoğunluk (429) ve zaman aşımı ayrı ayrı, anlaşılır mesajla gösterilir.
 5. **Değişmeyenler.** `ai.use` izni, taslağa model adı ve token sayılarının yazılması, yazım talimatı (verilmeyen müşteri bilgisi uydurulmaz, [BİLGİ GEREKİYOR] konur).
 6. **Veritabanında kullanılmadan duran:** `integration_secrets` tablosundaki `anthropic_api_key` satırı.
+
+## 23. Genel denetim (5 Aralık 2026)
+
+Sistem baştan sona gözden geçirildi: 691 veritabanı testi, tip denetimi, lint ve üretim derlemesi temiz; 20 migration'ın hepsi canlı veritabanında; bütün sayfalar tarayıcıda açıldı.
+
+- **Hata ve bulunamadı ekranları eklendi.** Beklenmeyen hatada Next'in çıplak sayfası yerine Türkçe bir ekran ve "Yeniden dene" düğmesi çıkar; hatanın ayrıntısı gösterilmez, yalnızca sunucu kaydıyla eşleşen hata kodu yazar (`error.tsx`, ortak parça `components/layout/error-view.tsx`). Olmayan ya da izin dışı kayıt açılınca menü yerinde kalır, "Sayfa bulunamadı" çıkar (`not-found.tsx`).
+- Güvenlik denetçisinin uyarı verdiği 11 `security definer` fonksiyon bilerek açıktır: her biri gövdesinde izin denetler.
+- Canlı veritabanında para tarafı boş: kasa hesabı, ortak payı, maaş tanımı, tedarikçi yok. Bunlar kullanıcı tarafından girilecek ilk kayıtlardır.
