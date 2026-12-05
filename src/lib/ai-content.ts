@@ -42,7 +42,7 @@ export async function listAiModels(): Promise<AiModel[] | null> {
         inputPrice: Number(m.pricing?.prompt ?? 0) * 1_000_000,
         outputPrice: Number(m.pricing?.completion ?? 0) * 1_000_000,
       }))
-      .sort((a, b) => a.id.localeCompare(b.id));
+      .sort((a, b) => a.name.localeCompare(b.name, "tr"));
   } catch {
     return null;
   }

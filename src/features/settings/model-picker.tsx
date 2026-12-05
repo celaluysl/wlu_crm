@@ -17,6 +17,11 @@ function dollars(value: number) {
   return `${value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: digits })} $`;
 }
 
+// Listede: "2,00 / 10,00 $" biçiminde, milyon token başına.
+function listPrice(value: number) {
+  return value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: value > 0 && value < 0.1 ? 3 : 2 });
+}
+
 function lira(value: number) {
   return `${value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
 }
@@ -57,10 +62,11 @@ export function ModelPicker({ models, current }: { models: Model[]; current: str
           {listed ? null : <option value={current}>{current} · artık listede yok</option>}
           {models.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.id}
+              {m.name} · {m.inputPrice === 0 && m.outputPrice === 0 ? "ücretsiz" : `${listPrice(m.inputPrice)} / ${listPrice(m.outputPrice)} $`}
             </option>
           ))}
         </select>
+        <p className="text-xs text-slate-500">Fiyat 1 milyon giriş / çıkış token&apos;ı içindir. Seçtiğiniz modelin bir yazıda kaça geldiği aşağıda.</p>
       </div>
 
       <div className="rounded-md bg-slate-50 p-3">
