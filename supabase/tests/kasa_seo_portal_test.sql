@@ -277,7 +277,7 @@ select t.satir('ayar izni olmayan anahtar yazamaz', 0, $$
 reset role;
 select t.giris('b1');
 set local role authenticated;
-select t.satir('ortak üç anahtar satırını görür', 3, $$select key, hint, updated_at from public.integration_secrets$$);
+select t.satir('ortak altı anahtar satırını görür', 6, $$select key, hint, updated_at from public.integration_secrets$$);
 select t.reddedilmeli('anahtarın şifreli metni okunamaz', $$select secret_cipher from public.integration_secrets$$);
 select t.reddedilmeli('şifrelenmemiş anahtar reddedilir', $$
   update public.integration_secrets set secret_cipher = 'sk-ant-duz-metin', hint = 'etin' where key = 'anthropic_api_key'$$);
@@ -290,6 +290,9 @@ select t.satir('kimin değiştirdiği yazılır', 1, $$
 select t.reddedilmeli('anahtar satırı eklenemez', $$insert into public.integration_secrets (key) values ('resend_api_key')$$);
 select t.satir('ortak OpenRouter anahtarını kaydeder', 1, $$
   update public.integration_secrets set secret_cipher = 'v1:o:r:k', hint = 'wxyz' where key = 'openrouter_api_key'$$);
+select t.satir('ortak Google yenileme anahtarını kaydeder', 1, $$
+  update public.integration_secrets set secret_cipher = 'v1:g:r:t', hint = 'goog' where key = 'google_refresh_token'$$);
+select t.satir('ortak bağlanan Google hesabını kaydeder', 1, $$update public.app_settings set value = '"ajans@acme.test"' where key = 'google_account'$$);
 select t.reddedilmeli('anahtar satırı silinemez', $$delete from public.integration_secrets$$);
 select t.reddedilmeli('anahtarın adı değiştirilemez', $$update public.integration_secrets set key = 'resend_api_key' where key = 'anthropic_api_key'$$);
 select t.reddedilmeli('şifreli metni veren işlev kullanıcıya kapalıdır', $$select public.integration_secret_cipher('anthropic_api_key')$$);
@@ -305,6 +308,7 @@ select t.satir('tetikleyici işlevleri kullanıcıya kapalıdır', 1, $$
 set local role service_role;
 select t.satir('sunucu şifreli metni okur', 1, $$select 1 where public.integration_secret_cipher('anthropic_api_key') = 'v1:x:y:z'$$);
 select t.satir('sunucu OpenRouter anahtarını okur', 1, $$select 1 where public.integration_secret_cipher('openrouter_api_key') = 'v1:o:r:k'$$);
+select t.satir('sunucu Google yenileme anahtarını okur', 1, $$select 1 where public.integration_secret_cipher('google_refresh_token') = 'v1:g:r:t'$$);
 select t.satir('girilmemiş anahtar boş döner', 1, $$select 1 where public.integration_secret_cipher('resend_api_key') is null$$);
 reset role;
 select t.giris('b1');

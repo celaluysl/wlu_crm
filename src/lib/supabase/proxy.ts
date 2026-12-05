@@ -10,8 +10,9 @@ export async function updateSession(request: NextRequest) {
 
   // Supabase, izinli listede olmayan dönüş adresi yerine site kökünü kullanır.
   // E-postadaki bağlantı köke düşerse kodu doğru adrese taşırız.
+  // Google bağlantısının dönüş adresi de "code" taşır; o Supabase'in kodu değildir, dokunulmaz.
   const code = searchParams.get("code");
-  if (code && !pathname.startsWith("/auth/")) {
+  if (code && !pathname.startsWith("/auth/") && pathname !== "/ayarlar/baglantilar/google/donus") {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
     url.search = "";

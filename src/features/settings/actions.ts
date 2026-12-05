@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
 import { isModelId, listAiModels, testAiKey } from "@/lib/ai-content";
 import { can, requireUser } from "@/lib/auth/current-user";
-import { encryptIntegrationSecret, INTEGRATIONS, integrationsReady, isIntegrationKey } from "@/lib/integrations";
+import { disconnectGoogleAccount } from "@/lib/google";
+import { encryptIntegrationSecret, integrationField, integrationsReady, isIntegrationKey } from "@/lib/integrations";
 import { sendMail } from "@/lib/mail";
 import { createClient } from "@/lib/supabase/server";
 import { BILLING_PERIODS, isListKey, STAGE_OUTCOMES } from "./lists";
@@ -134,7 +135,7 @@ export async function updateIntegrationSecret(_prev: ActionState, formData: Form
   if (!can(user, "settings.manage")) return { error: NO_PERMISSION };
   const key = text(formData, "key");
   if (!isIntegrationKey(key)) return { error: "Geçersiz istek." };
-  const integration = INTEGRATIONS.find((i) => i.key === key)!;
+  const integration = integrationField(key);
 
   let values: { secret_cipher: string | null; hint: string | null };
   if (formData.get("intent") === "clear") {
@@ -145,6 +146,7 @@ export async function updateIntegrationSecret(_prev: ActionState, formData: Form
     if (!secret) return { error: "Anahtarı yapıştırın." };
     if (secret.length > 500 || /\s/.test(secret)) return { error: "Anahtar geçersiz görünüyor (boşluk içeriyor ya da çok uzun)." };
     if (!secret.startsWith(integration.prefix)) return { error: `Bu alana ${integration.prefix} ile başlayan anahtar girilir. Yanlış anahtarı yapıştırmış olabilirsiniz.` };
+    if (!secret.endsWith(integration.suffix)) return { error: `Bu alana ${integration.suffix} ile biten değer girilir. Yanlış değeri yapıştırmış olabilirsiniz.` };
     values = { secret_cipher: encryptIntegrationSecret(key, secret), hint: secret.slice(-4) };
   }
   const supabase = await createClient();
@@ -196,10 +198,21 @@ export async function testIntegration(_prev: ActionState, formData: FormData): P
     const result = await testAiKey();
     return result.ok ? { success: "Anahtar çalışıyor." } : { error: result.error };
   }
+  if (key !== "resend_api_key") return { error: "Geçersiz istek." };
   const result = await sendMail(user.email, "Welistup CRM deneme e-postası", "Bu e-posta Ayarlar > Bağlantılar sayfasındaki denemeyle gönderildi.");
   if (result.ok) return { success: `Deneme e-postası ${user.email} adresine gönderildi.` };
   if (result.status === null) return { error: "Gönderilemedi: anahtar ya da gönderen adresi eksik, ya da Resend'e ulaşılamadı." };
   if (result.status === 401) return { error: "Resend bu anahtarı kabul etmedi." };
   if (result.status === 403) return { error: "Resend gönderen adresini kabul etmedi; alan adı Resend'de doğrulanmış olmalı." };
   return { error: `Resend hata verdi (${result.status}).` };
+}
+
+// Google bağlantısını keser: Google'daki izni geri alır, yenileme anahtarını ve hesap adresini siler.
+export async function disconnectGoogle(): Promise<ActionState> {
+  const user = await requireUser();
+  if (!can(user, "settings.manage")) return { error: NO_PERMISSION };
+  const done = await disconnectGoogleAccount();
+  if (!done) return { error: "Bağlantı kesilemedi." };
+  revalidatePath("/ayarlar", "layout");
+  return { success: "Google bağlantısı kesildi." };
 }

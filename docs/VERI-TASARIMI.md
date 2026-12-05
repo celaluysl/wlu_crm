@@ -438,3 +438,16 @@ Sistem baştan sona gözden geçirildi: 691 veritabanı testi, tip denetimi, lin
 - **Hata ve bulunamadı ekranları eklendi.** Beklenmeyen hatada Next'in çıplak sayfası yerine Türkçe bir ekran ve "Yeniden dene" düğmesi çıkar; hatanın ayrıntısı gösterilmez, yalnızca sunucu kaydıyla eşleşen hata kodu yazar (`error.tsx`, ortak parça `components/layout/error-view.tsx`). Olmayan ya da izin dışı kayıt açılınca menü yerinde kalır, "Sayfa bulunamadı" çıkar (`not-found.tsx`).
 - Güvenlik denetçisinin uyarı verdiği 11 `security definer` fonksiyon bilerek açıktır: her biri gövdesinde izin denetler.
 - Canlı veritabanında para tarafı boş: kasa hesabı, ortak payı, maaş tanımı, tedarikçi yok. Bunlar kullanıcı tarafından girilecek ilk kayıtlardır.
+
+## 24. Google bağlantısı: Search Console ve Analytics (5 Aralık 2026)
+
+Ajansın Google hesabı Ayarlar > Bağlantılar sayfasından bir kez bağlanır (OAuth); o hesabın eriştiği Search Console siteleri ve Analytics (GA4) mülkleri okunur. Kararlar sorulmadan verildi.
+
+- **Tek hesap, hizmet hesabı değil.** Hizmet hesabında her müşterinin mülküne ayrı kullanıcı eklemek gerekirdi; ajans hesabı müşteri mülklerine zaten erişiyor.
+- **Yalnızca okuma izni:** `webmasters.readonly`, `analytics.readonly` ve hesabın adresini göstermek için `userinfo.email`. İkisinden biri izin ekranında işaretlenmezse bağlantı kurulmaz.
+- **Saklanan üç değer** `integration_secrets` tablosunda şifreli durur: `google_client_id`, `google_client_secret` (panelden girilir) ve `google_refresh_token` (bağlanınca Google verir, elle girilemez). Bağlanan hesabın adresi `app_settings.google_account`. Erişim anahtarı her istekte üretilir, saklanmaz.
+- **Akış:** `/ayarlar/baglantilar/google` izin ekranına yönlendirir ve tek kullanımlık bir değeri çereze yazar; `/ayarlar/baglantilar/google/donus` bu değeri doğrular, kodu yenileme anahtarına çevirir. İkisi de `settings.manage` ister. `proxy.ts` içindeki Supabase kod aktarımı bu dönüş adresine dokunmaz.
+- **Bağlantıyı kes** Google'daki izni de geri alır.
+- Bağlanınca kartta hesabın eriştiği siteler ve mülkler listelenir. **Müşteri hizmetiyle eşleme ve verinin gösterimi henüz yok**; sıradaki iş.
+- Google Cloud projesini, üç API'nin etkinleştirilmesini ve OAuth istemcisini kullanıcı kurar; adımlar kartın içinde yazar.
+
