@@ -410,3 +410,11 @@ Kullanıcı isteği: API anahtarları sunucu dosyasına değil, Ayarlar'daki bir
 4. **Deneme.** Anthropic için ücretsiz bir model listesi isteği; Resend için deneyen kişinin kendi adresine bir e-posta.
 5. **Denetim.** Yanlış alana yapıştırmayı önlemek için önek denetlenir (`sk-ant-`, `re_`).
 6. **Bağımlılık ve sınır.** Ekran `CREDENTIALS_KEY` ve `SUPABASE_SECRET_KEY` olmadan anahtar saklayamaz. `CREDENTIALS_KEY` değişirse kayıtlı anahtarlar açılamaz ve yeniden girilmeleri gerekir. Supabase ve `CREDENTIALS_KEY` anahtarları bu ekrana taşınamaz; sunucu ayarında kalır.
+
+## 21. Anthropic ve yapay zekâ ile üretim kaldırıldı (5 Aralık 2026)
+
+Kullanıcı kararı: Anthropic kullanılmayacak. Bu, 18. bölümdeki yapay zekâ ile içerik taslağını, 19. bölümdeki model ayarını ve 20. bölümdeki Anthropic anahtarını geçersiz kılar.
+
+1. **Kaldırılanlar.** Yapay zekâ ile taslak üretimi, Ayarlar > Yapay zekâ sayfası, Bağlantılar'daki Anthropic anahtarı ve denemesi, `@anthropic-ai/sdk` bağımlılığı, `ANTHROPIC_API_KEY` değişkeni.
+2. **Kalanlar.** İçerik taslakları ekranı durur; taslak elle eklenir ve düzenlenir. Bağlantılar sayfasında Resend anahtarı ve gönderen adresi kalır.
+3. **Veritabanında kullanılmadan duranlar** (hiçbir şey silinmediği için): `app_settings.ai_model`, `integration_secrets` tablosundaki `anthropic_api_key` satırı (boş), `ai.use` izni, `content_drafts` tablosundaki `model`, `input_tokens`, `output_tokens`, `instructions` sütunları. `ai.use` izni roller ekranında görünmeye devam eder ama hiçbir şeyi açmaz.

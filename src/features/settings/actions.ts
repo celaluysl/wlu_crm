@@ -2,10 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
-import Anthropic from "@anthropic-ai/sdk";
-import { AI_MODELS } from "@/lib/ai-content";
 import { can, requireUser } from "@/lib/auth/current-user";
-import { encryptIntegrationSecret, getIntegrationSecret, INTEGRATIONS, integrationsReady, isIntegrationKey } from "@/lib/integrations";
+import { encryptIntegrationSecret, INTEGRATIONS, integrationsReady, isIntegrationKey } from "@/lib/integrations";
 import { sendMail } from "@/lib/mail";
 import { createClient } from "@/lib/supabase/server";
 import { BILLING_PERIODS, isListKey, STAGE_OUTCOMES } from "./lists";
@@ -129,19 +127,6 @@ export async function updateService(_prev: ActionState, formData: FormData): Pro
   revalidatePath("/ayarlar/hizmetler");
 }
 
-// İçerik taslağında kullanılacak yapay zekâ modelini seçer.
-export async function updateAiModel(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
-  const model = text(formData, "model");
-  if (!AI_MODELS.some((m) => m.value === model)) return { error: "Geçersiz model." };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("app_settings").update({ value: model }).eq("key", "ai_model").select("id");
-  if (error) return { error: describe(error, "Ayar kaydedilemedi.") };
-  if (data.length === 0) return { error: NO_PERMISSION };
-  revalidatePath("/ayarlar/yapay-zeka");
-  return { success: "Kaydedildi." };
-}
-
 // Dış hizmet anahtarını kaydeder ya da kaldırır. Anahtar şifrelenip yazılır; ekranda yalnızca son dört karakteri kalır.
 export async function updateIntegrationSecret(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
@@ -184,24 +169,10 @@ export async function updateMailFrom(_prev: ActionState, formData: FormData): Pr
   return { success: "Kaydedildi." };
 }
 
-// Kayıtlı anahtarı dener. Anthropic: ücretsiz bir model listesi isteği. Resend: deneyen kişinin kendi adresine bir e-posta.
-export async function testIntegration(_prev: ActionState, formData: FormData): Promise<ActionState> {
+// Kayıtlı Resend anahtarını ve gönderen adresini dener: deneyen kişinin kendi adresine bir e-posta yollar.
+export async function testMail(): Promise<ActionState> {
   const user = await requireUser();
   if (!can(user, "settings.manage")) return { error: NO_PERMISSION };
-  const key = text(formData, "key");
-  if (!isIntegrationKey(key)) return { error: "Geçersiz istek." };
-  if (key === "anthropic_api_key") {
-    const apiKey = await getIntegrationSecret(key);
-    if (!apiKey) return { error: "Önce anahtarı kaydedin." };
-    try {
-      await new Anthropic({ apiKey }).models.list({ limit: 1 });
-      return { success: "Anahtar çalışıyor." };
-    } catch (error) {
-      if (error instanceof Anthropic.AuthenticationError) return { error: "Anthropic bu anahtarı kabul etmedi." };
-      if (error instanceof Anthropic.APIError) return { error: `Anthropic hata verdi (${error.status ?? "bağlantı"}).` };
-      throw error;
-    }
-  }
   const result = await sendMail(user.email, "Welistup CRM deneme e-postası", "Bu e-posta Ayarlar > Bağlantılar sayfasındaki denemeyle gönderildi.");
   if (result.ok) return { success: `Deneme e-postası ${user.email} adresine gönderildi.` };
   if (result.status === null) return { error: "Gönderilemedi: anahtar ya da gönderen adresi eksik, ya da Resend'e ulaşılamadı." };

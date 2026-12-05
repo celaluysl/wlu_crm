@@ -11,8 +11,8 @@ import { getClient, listClientServices } from "@/features/clients/queries";
 import { ServiceHeader } from "@/features/clients/service-header";
 import { getServiceHeader } from "@/features/clients/service-work";
 import { createDraft, updateDraft } from "@/features/content/actions";
-import { aiEnabled, CONTENT_KINDS } from "@/lib/ai-content";
-import { can, requireUser } from "@/lib/auth/current-user";
+import { requireUser } from "@/lib/auth/current-user";
+import { CONTENT_KINDS } from "@/lib/content-kinds";
 import { formatDateTime } from "@/lib/format";
 import { isUuid } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +21,7 @@ import { createClient } from "@/lib/supabase/server";
 // İçerik taslakları ekranı. Müşteri sayfasından açılınca müşterinin bütün taslakları, hizmetin "İçerik"
 // sekmesinden açılınca yalnızca o hizmetin taslakları görünür.
 export async function ContentScreen({ clientId: id, serviceId }: { clientId: string; serviceId?: string }) {
-  const user = await requireUser();
+  await requireUser();
   if (!isUuid(id) || (serviceId !== undefined && !isUuid(serviceId))) notFound();
   const supabase = await createClient();
   let draftQuery = supabase
@@ -39,8 +39,6 @@ export async function ContentScreen({ clientId: id, serviceId }: { clientId: str
   if (!client || (serviceId && (!header || header.clientId !== id))) notFound();
   if (draftRows.error) throw new Error(draftRows.error.message);
   const drafts = draftRows.data;
-  const canAi = can(user, "ai.use");
-  const ready = await aiEnabled();
   const kindLabel = (kind: string) => CONTENT_KINDS.find((k) => k.value === kind)?.label ?? kind;
   const serviceOptions = services.map((s) => ({ value: s.id, label: s.name }));
   const fields = (prefix: string) => (
@@ -76,36 +74,6 @@ export async function ContentScreen({ clientId: id, serviceId }: { clientId: str
         </>
       )}
       <div className="flex flex-col gap-6">
-        {canAi ? (
-          <Card title="Yapay zekâ ile taslak üret">
-            {ready ? (
-              <ActionForm action={createDraft} className="flex flex-col gap-3">
-                <input type="hidden" name="client_id" value={id} />
-                <input type="hidden" name="mode" value="ai" />
-                {fields("ai")}
-                <TextAreaField
-                  id="ai_instructions"
-                  name="instructions"
-                  label="Notlar ve yazıda kullanılacak bilgiler"
-                  rows={5}
-                  placeholder="Müşteriye özgü bilgileri buraya yazın: hizmet bölgesi, fiyat aralığı, öne çıkan özellikler, istenen uzunluk ve ton…"
-                />
-                <p className="text-xs text-slate-500">
-                  Yazı, burada verdiğiniz bilgiyle yazılır; verilmeyen müşteri bilgisi uydurulmaz, yerine [BİLGİ GEREKİYOR] notu konur. Müşterinin adı,
-                  sektörü ve yazdıklarınız yapay zekâ hizmetine (Anthropic) gönderilir. Her üretim ücretlidir; bir yazı bir dakikayı bulabilir.
-                </p>
-                <div>
-                  <SubmitButton>Taslak üret</SubmitButton>
-                </div>
-              </ActionForm>
-            ) : (
-              <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Yapay zekâ anahtarı tanımlı değil. Sunucuda ANTHROPIC_API_KEY tanımlanınca bu bölüm açılır.
-              </p>
-            )}
-          </Card>
-        ) : null}
-
         <Card title={`Taslaklar (${drafts.length})`}>
           {drafts.length === 0 ? <Empty>Henüz taslak yok.</Empty> : null}
           <ul className="divide-y divide-slate-200">
@@ -114,7 +82,7 @@ export async function ContentScreen({ clientId: id, serviceId }: { clientId: str
                 <details>
                   <summary className="cursor-pointer text-sm">
                     <span className="font-medium text-slate-900">{draft.topic}</span> <Badge>{kindLabel(draft.kind)}</Badge>{" "}
-                    {draft.model ? <Badge className="bg-violet-100 text-violet-800">Yapay zekâ</Badge> : null}
+                    {draft.model ? <Badge className="bg-violet-100 text-violet-800">Yapay zekâ ile üretilmiş</Badge> : null}
                     <span className="block text-xs text-slate-500">
                       {formatDateTime(draft.created_at)} · {draft.creator?.full_name || draft.creator?.email || "—"}
                       {draft.keyword ? ` · ${draft.keyword}` : ""}
@@ -143,7 +111,7 @@ export async function ContentScreen({ clientId: id, serviceId }: { clientId: str
             ))}
           </ul>
           <details className="mt-3 border-t border-slate-200 pt-3">
-            <summary className="cursor-pointer text-sm font-medium text-slate-900">Elle taslak ekle</summary>
+            <summary className="cursor-pointer text-sm font-medium text-slate-900">Taslak ekle</summary>
             <ActionForm action={createDraft} className="mt-3 flex flex-col gap-3">
               <input type="hidden" name="client_id" value={id} />
               {fields("manual")}

@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { testIntegration, updateIntegrationSecret, updateMailFrom } from "@/features/settings/actions";
+import { testMail, updateIntegrationSecret, updateMailFrom } from "@/features/settings/actions";
 import { NoPermission, SettingsNav } from "@/features/settings/settings-nav";
 import { can, requireUser } from "@/lib/auth/current-user";
 import { formatDateTime } from "@/lib/format";
@@ -80,10 +80,9 @@ export default async function IntegrationsPage() {
               </ActionForm>
               {saved || fromEnv ? (
                 <div className="mt-3 flex flex-wrap items-start gap-2 border-t border-slate-200 pt-3">
-                  <ActionForm action={testIntegration}>
-                    <input type="hidden" name="key" value={integration.key} />
+                  <ActionForm action={testMail}>
                     <SubmitButton variant="secondary" size="sm">
-                      {integration.key === "resend_api_key" ? "Bana deneme e-postası gönder" : "Anahtarı dene"}
+                      Bana deneme e-postası gönder
                     </SubmitButton>
                   </ActionForm>
                   {saved ? (

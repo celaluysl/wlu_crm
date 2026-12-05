@@ -4,16 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret, encryptSecret, vaultEnabled } from "@/lib/vault";
 
-// Dış hizmet anahtarları. Ayarlar > Bağlantılar sayfasından girilir ve veritabanında şifreli durur
+// Dış hizmet anahtarları (şimdilik yalnızca e-posta). Ayarlar > Bağlantılar sayfasından girilir ve veritabanında şifreli durur
 // (şifreleme anahtarı CREDENTIALS_KEY). Panelde girilmemişse sunucudaki ortam değişkenine bakılır.
 export const INTEGRATIONS = [
-  {
-    key: "anthropic_api_key",
-    env: "ANTHROPIC_API_KEY",
-    label: "Anthropic (Claude) anahtarı",
-    prefix: "sk-ant-",
-    note: "Yapay zekâ ile içerik taslağı için. console.anthropic.com > API Keys. Kullanım ücretlidir.",
-  },
   {
     key: "resend_api_key",
     env: "RESEND_API_KEY",
