@@ -11,7 +11,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 function ids(formData: FormData) {
   const clientId = uuidOrNull(formData, "client_id");
   const serviceId = uuidOrNull(formData, "client_service_id");
-  return clientId && serviceId ? { clientId, serviceId, path: `/musteriler/${clientId}/hizmetler/${serviceId}/seo` } : null;
+  return clientId && serviceId ? { clientId, serviceId, path: `/musteriler/${clientId}/hizmetler/${serviceId}` } : null;
 }
 
 // "7", "-" (ilk 100'de yok) ya da boş. Geçersizse undefined.
@@ -77,7 +77,7 @@ export async function addKeywords(_prev: ActionState, formData: FormData): Promi
   if (rows.length === 0) return { success: "Yazılan kelimelerin hepsi zaten listede." };
   const { error } = await supabase.from("seo_keywords").insert(rows);
   if (error) return { error: describeDbError(error, "Kelimeler eklenemedi.") };
-  revalidatePath(target.path);
+  revalidatePath(target.path, "layout");
   return { success: `${rows.length} kelime eklendi.` };
 }
 
@@ -94,7 +94,7 @@ export async function updateKeyword(_prev: ActionState, formData: FormData): Pro
   const { data, error } = await supabase.from("seo_keywords").update(values).eq("id", id).select("id");
   if (error) return { error: describeDbError(error, "Kelime güncellenemedi.") };
   if (data.length === 0) return { error: NO_PERMISSION };
-  revalidatePath(target.path);
+  revalidatePath(target.path, "layout");
 }
 
 // Tablodaki kutulardan o günün sıralarını yazar. Boş bırakılan kelime atlanır; "-" ilk 100'de yok demektir.
@@ -115,7 +115,7 @@ export async function saveRankings(_prev: ActionState, formData: FormData): Prom
   const supabase = await createClient();
   const error = await writeRankings(supabase, date, entries);
   if (error) return { error: describeDbError(error, "Sıralar kaydedilemedi.") };
-  revalidatePath(target.path);
+  revalidatePath(target.path, "layout");
   return { success: `${entries.length} ölçüm kaydedildi.` };
 }
 
@@ -157,7 +157,7 @@ export async function pasteRankings(_prev: ActionState, formData: FormData): Pro
     .map(([keywordId, position]) => ({ keywordId, position }));
   const writeError = await writeRankings(supabase, date, entries);
   if (writeError) return { error: describeDbError(writeError, "Sıralar kaydedilemedi.") };
-  revalidatePath(target.path);
+  revalidatePath(target.path, "layout");
   return { success: `${entries.length} ölçüm kaydedildi${missing.length > 0 ? `, ${missing.length} yeni kelime eklendi` : ""}.` };
 }
 
@@ -181,7 +181,7 @@ export async function addBacklink(_prev: ActionState, formData: FormData): Promi
     notes: textOrNull(formData, "notes"),
   });
   if (error) return { error: describeDbError(error, "Backlink eklenemedi.") };
-  revalidatePath(target.path);
+  revalidatePath(target.path, "layout");
 }
 
 export async function updateBacklink(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -196,5 +196,5 @@ export async function updateBacklink(_prev: ActionState, formData: FormData): Pr
   const { data, error } = await supabase.from("seo_backlinks").update(values).eq("id", id).select("id");
   if (error) return { error: describeDbError(error, "Backlink güncellenemedi.") };
   if (data.length === 0) return { error: NO_PERMISSION };
-  revalidatePath(target.path);
+  revalidatePath(target.path, "layout");
 }

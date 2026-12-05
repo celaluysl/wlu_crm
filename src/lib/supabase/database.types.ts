@@ -2720,8 +2720,76 @@ export type Database = {
           },
         ]
       }
+      portal_accounts: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          failed_attempts: number
+          full_name: string | null
+          id: string
+          is_active: boolean
+          last_login_at: string | null
+          locked_until: string | null
+          password_changed_at: string
+          password_hash: string
+          show_finance: boolean
+          updated_at: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          failed_attempts?: number
+          full_name?: string | null
+          id?: string
+          is_active?: boolean
+          last_login_at?: string | null
+          locked_until?: string | null
+          password_changed_at?: string
+          password_hash: string
+          show_finance?: boolean
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          failed_attempts?: number
+          full_name?: string | null
+          id?: string
+          is_active?: boolean
+          last_login_at?: string | null
+          locked_until?: string | null
+          password_changed_at?: string
+          password_hash?: string
+          show_finance?: boolean
+          updated_at?: string
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portal_accounts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portal_accounts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       portal_links: {
         Row: {
+          account_id: string | null
           client_id: string
           created_at: string
           created_by: string | null
@@ -2735,6 +2803,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_id?: string | null
           client_id: string
           created_at?: string
           created_by?: string | null
@@ -2747,6 +2816,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          account_id?: string | null
           client_id?: string
           created_at?: string
           created_by?: string | null
@@ -2759,6 +2829,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "portal_links_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "portal_accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "portal_links_client_id_fkey"
             columns: ["client_id"]
@@ -4012,6 +4089,7 @@ export type Database = {
           description: string | null
           id: string
           is_hosting: boolean
+          is_seo: boolean
           name: string
           updated_at: string
         }
@@ -4026,6 +4104,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_hosting?: boolean
+          is_seo?: boolean
           name: string
           updated_at?: string
         }
@@ -4039,6 +4118,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_hosting?: boolean
+          is_seo?: boolean
           name?: string
           updated_at?: string
         }
@@ -5177,6 +5257,19 @@ export type Database = {
         Args: { p_comment_id: string; p_profile_ids: string[] }
         Returns: number
       }
+      portal_login_finish: {
+        Args: { p_account_id: string; p_ok: boolean; p_token_hash: string }
+        Returns: boolean
+      }
+      portal_login_lookup: {
+        Args: { p_username: string }
+        Returns: {
+          account_id: string
+          locked: boolean
+          password_hash: string
+        }[]
+      }
+      portal_logout: { Args: { p_token: string }; Returns: undefined }
       portal_view: { Args: { p_token: string }; Returns: Json }
       preview_period_close: { Args: { p_month: string }; Returns: Json }
       reopen_period: {

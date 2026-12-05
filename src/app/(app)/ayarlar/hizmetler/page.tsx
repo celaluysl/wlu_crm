@@ -50,9 +50,13 @@ function ServiceFields({
         defaultValue={service?.default_vat_rate ?? 20}
         required
       />
-      <div className="sm:col-span-2 lg:col-span-3">
+      <div className="sm:col-span-2">
         <Field id={`${prefix}-description`} name="description" label="Açıklama" defaultValue={service?.description ?? ""} />
       </div>
+      <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-slate-800">
+        <input type="checkbox" name="is_seo" defaultChecked={service?.is_seo} className="size-4" />
+        SEO hizmeti (kelime, backlink, denetim sekmeleri)
+      </label>
       <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-slate-800">
         <input type="checkbox" name="is_hosting" defaultChecked={service?.is_hosting} className="size-4" />
         Hosting hizmeti

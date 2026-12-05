@@ -14,6 +14,7 @@ const now = () => new Date().toISOString();
 function refresh(taskId?: string | null) {
   revalidatePath("/gorevler");
   revalidatePath("/raporlar");
+  revalidatePath("/musteriler", "layout");
   if (taskId) revalidatePath(`/gorevler/${taskId}`);
 }
 

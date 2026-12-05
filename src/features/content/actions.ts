@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
-import { aiEnabled, CONTENT_KINDS, generateContent } from "@/lib/ai-content";
+import { aiEnabled, CONTENT_KINDS, generateContent, getContentModel } from "@/lib/ai-content";
 import { can, requireUser } from "@/lib/auth/current-user";
 import { describeDbError, NO_PERMISSION, text, textOrNull, uuidOrNull } from "@/lib/forms";
 import { AuditError, auditSite, normalizeAuditUrl } from "@/lib/site-audit";
@@ -38,7 +38,7 @@ export async function runSiteAudit(_prev: ActionState, formData: FormData): Prom
     pages: result.pages as unknown as NonNullable<Json>,
   });
   if (error) return { error: describeDbError(error, "Denetim kaydedilemedi.") };
-  revalidatePath(`/musteriler/${clientId}/denetim`);
+  revalidatePath(`/musteriler/${clientId}`, "layout");
   return { success: `${result.pages.length} sayfa denetlendi.` };
 }
 
@@ -51,7 +51,7 @@ export async function archiveSiteAudit(_prev: ActionState, formData: FormData): 
   const { data, error } = await supabase.from("site_audits").update({ archived_at: new Date().toISOString() }).eq("id", id).select("id");
   if (error) return { error: describeDbError(error, "Denetim kaldırılamadı.") };
   if (data.length === 0) return { error: NO_PERMISSION };
-  revalidatePath(`/musteriler/${clientId}/denetim`);
+  revalidatePath(`/musteriler/${clientId}`, "layout");
 }
 
 // --- İçerik taslağı ----------------------------------------------------------
@@ -85,6 +85,7 @@ export async function createDraft(_prev: ActionState, formData: FormData): Promi
     ]);
     if (!client) return { error: NO_PERMISSION };
     const generated = await generateContent({
+      model: await getContentModel(),
       client: client.name,
       sector: client.sector,
       service: service?.services?.name ?? null,
@@ -111,7 +112,7 @@ export async function createDraft(_prev: ActionState, formData: FormData): Promi
     ...(usage ?? {}),
   });
   if (error) return { error: describeDbError(error, "Taslak kaydedilemedi.") };
-  revalidatePath(`/musteriler/${clientId}/icerik`);
+  revalidatePath(`/musteriler/${clientId}`, "layout");
   return { success: useAi ? "Taslak üretildi." : "Taslak kaydedildi." };
 }
 
@@ -128,6 +129,6 @@ export async function updateDraft(_prev: ActionState, formData: FormData): Promi
   const { data, error } = await supabase.from("content_drafts").update(values).eq("id", id).select("id");
   if (error) return { error: describeDbError(error, "Taslak güncellenemedi.") };
   if (data.length === 0) return { error: NO_PERMISSION };
-  revalidatePath(`/musteriler/${clientId}/icerik`);
+  revalidatePath(`/musteriler/${clientId}`, "layout");
   return { success: "Kaydedildi." };
 }

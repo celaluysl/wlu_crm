@@ -21,7 +21,7 @@ export async function listServices() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("services")
-    .select("id, name, description, category_id, default_billing_period, default_vat_rate, is_hosting")
+    .select("id, name, description, category_id, default_billing_period, default_vat_rate, is_hosting, is_seo")
     .is("archived_at", null)
     .order("name");
   if (error) throw new Error(error.message);

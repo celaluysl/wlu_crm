@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
+import { AI_MODELS } from "@/lib/ai-content";
 import { requireUser } from "@/lib/auth/current-user";
 import { createClient } from "@/lib/supabase/server";
 import { BILLING_PERIODS, isListKey, STAGE_OUTCOMES } from "./lists";
@@ -89,6 +90,7 @@ function serviceFields(formData: FormData) {
       default_billing_period: period,
       default_vat_rate: vat,
       is_hosting: formData.get("is_hosting") === "on",
+      is_seo: formData.get("is_seo") === "on",
     },
   } as const;
 }
@@ -122,4 +124,17 @@ export async function updateService(_prev: ActionState, formData: FormData): Pro
   if (error) return { error: describe(error, "Hizmet kaydedilemedi.") };
   if (data.length === 0) return { error: NO_PERMISSION };
   revalidatePath("/ayarlar/hizmetler");
+}
+
+// İçerik taslağında kullanılacak yapay zekâ modelini seçer.
+export async function updateAiModel(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const model = text(formData, "model");
+  if (!AI_MODELS.some((m) => m.value === model)) return { error: "Geçersiz model." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("app_settings").update({ value: model }).eq("key", "ai_model").select("id");
+  if (error) return { error: describe(error, "Ayar kaydedilemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  revalidatePath("/ayarlar/yapay-zeka");
+  return { success: "Kaydedildi." };
 }

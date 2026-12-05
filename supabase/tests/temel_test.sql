@@ -127,7 +127,7 @@ select t.satir('üye yalnızca kendi bildirimini görür', 1, 'select 1 from pub
 select t.satir('üye bildirimini okundu işaretler', 1, 'update public.notifications set read_at = now()');
 select t.reddedilmeli('üye bildirim başlığını değiştiremez', $$update public.notifications set title = 'x'$$);
 select t.reddedilmeli('üye bildirim yazamaz', $$insert into public.notifications (profile_id, title) values ('00000000-0000-0000-0000-0000000000a1', 'x')$$);
-select t.satir('üye ayarları okur', 3, 'select 1 from public.app_settings');
+select t.satir('üye ayarları okur', 4, 'select 1 from public.app_settings');
 select t.satir('üye ayar değiştiremez', 0, $$update public.app_settings set value = 'true' where key = 'prices_include_vat'$$);
 select t.satir('üye izin isteyen dosyayı göremez', 1, 'select 1 from public.files');
 select t.reddedilmeli('üye sahip olmadığı izinle dosya ekleyemez', $$

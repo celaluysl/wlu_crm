@@ -227,7 +227,7 @@ export async function listAllServices() {
     supabase
     .from("client_services")
     .select(
-      "id, client_id, name, start_date, end_date, billing_period, period_months, is_white_label, payment_due_days, bills_at, services(name, is_hosting), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(id, domain, renewal_date, notes)",
+      "id, client_id, name, start_date, end_date, billing_period, period_months, is_white_label, payment_due_days, bills_at, report_required, services(name, is_hosting, is_seo), clients(name), owner:profiles!client_services_owner_id_fkey(full_name), hosting_details(id, domain, renewal_date, notes)",
     )
     .is("archived_at", null)
     .limit(2000),
@@ -250,6 +250,8 @@ export async function listAllServices() {
         name: row.name || row.services?.name || "",
         type: row.services?.name ?? "",
         isHosting: row.services?.is_hosting ?? false,
+        isSeo: row.services?.is_seo ?? false,
+        reportRequired: row.report_required,
         startDate: row.start_date,
         endDate: row.end_date,
         billingPeriod: row.billing_period,

@@ -84,8 +84,11 @@ select t.satir('authenticated tablo düzeyinde yazma izni taşımaz', 0, $$
 select t.satir('anon hiçbir fonksiyonu çağıramaz', 0, $$
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public', 'private') and has_function_privilege('anon', p.oid, 'execute')$$);
-select t.satir('portal fonksiyonunu oturum açan kullanıcı çağıramaz', 0, $$
-  select 1 where has_function_privilege('authenticated', 'public.portal_view(text)', 'execute')$$);
+select t.satir('portal fonksiyonlarını oturum açan kullanıcı çağıramaz', 0, $$
+  select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname like 'portal\_%' and has_function_privilege('authenticated', p.oid, 'execute')$$);
+select t.satir('şifre özeti sütunu okunamaz', 0, $$
+  select 1 where has_column_privilege('authenticated', 'public.portal_accounts', 'password_hash', 'select')$$);
 select t.satir('şifreli metin sütunu okunamaz', 0, $$
   select 1 where has_column_privilege('authenticated', 'public.client_credentials', 'secret_cipher', 'select')$$);
 select t.satir('bağlantı özeti sütunu okunamaz', 0, $$
@@ -135,14 +138,31 @@ select t.satir('denetim sonucu sonradan değiştirilemez', 0, $$
 select t.satir('ortak yapay zekâ taslağı kaydeder', 1, $$
   insert into public.content_drafts (client_id, kind, topic, body, model, input_tokens, output_tokens)
   values ('00000000-0000-0000-0000-00000000d001', 'blog', 'Ambar seçimi', 'Metin', 'model-x', 100, 400)$$);
-select t.satir('ortak portal bağlantısı açar', 1, $$
-  insert into public.portal_links (client_id, label, token_hash, show_finance, expires_at)
-  values ('00000000-0000-0000-0000-00000000d001', 'Ali Bey', encode(sha256(convert_to('acme-portal-anahtari-0123456789abcdef', 'UTF8')), 'hex'), true, now() + interval '30 days')$$);
-select t.satir('ortak ikinci bağlantıyı parasız açar', 1, $$
+select t.satir('ortak portal hesabı açar', 1, $$
+  insert into public.portal_accounts (client_id, username, full_name, password_hash, show_finance)
+  values ('00000000-0000-0000-0000-00000000d001', 'acme.ali', 'Ali Bey', 'scrypt$ornek', true)$$);
+select t.satir('ortak ikinci hesabı parasız açar', 1, $$
+  insert into public.portal_accounts (client_id, username, password_hash)
+  values ('00000000-0000-0000-0000-00000000d001', 'acme.muhasebe', 'scrypt$ornek')$$);
+select t.reddedilmeli('şifre özeti okunamaz', $$select password_hash from public.portal_accounts$$);
+select t.reddedilmeli('aynı kullanıcı adı ikinci kez açılamaz', $$
+  insert into public.portal_accounts (client_id, username, password_hash)
+  values ('00000000-0000-0000-0000-00000000d001', 'acme.ali', 'scrypt$ornek')$$);
+select t.reddedilmeli('kullanıcı adı küçük harf ve rakamdan oluşur', $$
+  insert into public.portal_accounts (client_id, username, password_hash)
+  values ('00000000-0000-0000-0000-00000000d001', 'Ali Bey', 'scrypt$ornek')$$);
+select t.reddedilmeli('özetlenmemiş şifre yazılamaz', $$
+  insert into public.portal_accounts (client_id, username, password_hash)
+  values ('00000000-0000-0000-0000-00000000d001', 'acme.duz', 'duz-sifre')$$);
+select t.reddedilmeli('giriş sayacı elle değiştirilemez', $$update public.portal_accounts set failed_attempts = 0$$);
+select t.reddedilmeli('ortak oturum satırı açamaz', $$
   insert into public.portal_links (client_id, token_hash, expires_at)
-  values ('00000000-0000-0000-0000-00000000d001', encode(sha256(convert_to('acme-parasiz-anahtar-0123456789abcdef', 'UTF8')), 'hex'), now() + interval '30 days')$$);
+  values ('00000000-0000-0000-0000-00000000d001', repeat('b', 64), now() + interval '1 day')$$);
 select t.reddedilmeli('bağlantı özeti okunamaz', $$select token_hash from public.portal_links$$);
+select t.reddedilmeli('ortak giriş fonksiyonunu çağıramaz', $$select * from public.portal_login_lookup('acme.ali')$$);
 select t.reddedilmeli('ortak portal fonksiyonunu çağıramaz', $$select public.portal_view('acme-portal-anahtari-0123456789abcdef')$$);
+select t.satir('şifre özeti işlem kaydına yazılmaz', 0, $$
+  select 1 from public.activity_logs where table_name = 'portal_accounts' and new_data ? 'password_hash'$$);
 
 -- Satış: müşteriyi görür ama kasa, portal ve yapay zekâ izni yok
 select t.giris('b3');
@@ -150,10 +170,10 @@ select t.satir('satış şifre kayıtlarını görmez', 0, $$select id from publ
 select t.reddedilmeli('satış şifre açamaz', $$select public.reveal_credential((select id from public.seo_keywords limit 1))$$);
 select t.reddedilmeli('satış şifre ekleyemez', $$
   insert into public.client_credentials (client_id, title, secret_cipher) values ('00000000-0000-0000-0000-00000000d001', 'x', 'v1:a:b:c')$$);
-select t.satir('satış portal bağlantılarını görmez', 0, $$select id from public.portal_links$$);
-select t.reddedilmeli('satış portal bağlantısı açamaz', $$
-  insert into public.portal_links (client_id, token_hash, expires_at)
-  values ('00000000-0000-0000-0000-00000000d001', repeat('a', 64), now() + interval '1 day')$$);
+select t.satir('satış portal hesaplarını görmez', 0, $$select id from public.portal_accounts$$);
+select t.reddedilmeli('satış portal hesabı açamaz', $$
+  insert into public.portal_accounts (client_id, username, password_hash)
+  values ('00000000-0000-0000-0000-00000000d001', 'acme.satis', 'scrypt$ornek')$$);
 select t.reddedilmeli('satış yapay zekâ taslağı kaydedemez', $$
   insert into public.content_drafts (client_id, topic, body, model) values ('00000000-0000-0000-0000-00000000d001', 'x', 'y', 'model-x')$$);
 select t.satir('satış elle taslak kaydeder', 1, $$
@@ -192,10 +212,27 @@ select t.satir('ilgisiz kişi portal ziyaretlerini görmez', 0, $$select 1 from 
 -- Portal: yalnızca sunucu çağırır
 reset role;
 set local role service_role;
+select t.satir('kullanıcı adı büyük harfle de bulunur', 1, $$select 1 from public.portal_login_lookup(' ACME.ali ') where not locked$$);
+select t.satir('bilinmeyen kullanıcı adı boş döner', 0, $$select 1 from public.portal_login_lookup('yok.boyle')$$);
+select t.satir('yanlış şifre oturum açmaz', 4, $$
+  select 1 from generate_series(1, 4) where not public.portal_login_finish((select account_id from public.portal_login_lookup('acme.ali')), false, null)$$);
+select t.satir('dört hatada hesap kilitlenmez', 1, $$select 1 from public.portal_login_lookup('acme.ali') where not locked$$);
+select t.satir('beşinci hatada hesap kilitlenir', 1, $$
+  select 1 from public.portal_login_lookup('acme.ali') l where not public.portal_login_finish(l.account_id, false, null)$$);
+select t.satir('kilitli hesap görünür', 1, $$select 1 from public.portal_login_lookup('acme.ali') where locked$$);
+select t.satir('kilitliyken doğru şifre de oturum açmaz', 1, $$
+  select 1 where not public.portal_login_finish((select account_id from public.portal_login_lookup('acme.ali')), true, encode(sha256(convert_to('acme-portal-anahtari-0123456789abcdef', 'UTF8')), 'hex'))$$);
+reset role;
+update public.portal_accounts set locked_until = null;
+set local role service_role;
+select t.satir('özet biçimi bozuksa oturum açılmaz', 1, $$select 1 where not public.portal_login_finish((select account_id from public.portal_login_lookup('acme.ali')), true, 'bozuk')$$);
+select t.satir('doğru şifre oturum açar', 1, $$select 1 where public.portal_login_finish((select account_id from public.portal_login_lookup('acme.ali')), true, encode(sha256(convert_to('acme-portal-anahtari-0123456789abcdef', 'UTF8')), 'hex'))$$);
+select t.satir('ikinci hesap oturum açar', 1, $$select 1 where public.portal_login_finish((select account_id from public.portal_login_lookup('acme.muhasebe')), true, encode(sha256(convert_to('acme-parasiz-anahtar-0123456789abcdef', 'UTF8')), 'hex'))$$);
+select t.satir('ikinci hesap bir oturum daha açar', 1, $$select 1 where public.portal_login_finish((select account_id from public.portal_login_lookup('acme.muhasebe')), true, encode(sha256(convert_to('acme-ucuncu-anahtar-0123456789abcdef', 'UTF8')), 'hex'))$$);
 select t.satir('geçersiz anahtar boş döner', 1, $$select 1 where public.portal_view('yanlis-anahtar-0123456789abcdef-0123456789') is null$$);
 select t.satir('kısa anahtar boş döner', 1, $$select 1 where public.portal_view('kisa') is null$$);
-select t.satir('portal müşteri adını verir', 1, $$
-  select 1 where public.portal_view('acme-portal-anahtari-0123456789abcdef') ->> 'client' = 'Acme'$$);
+select t.satir('portal müşteri ve kişi adını verir', 1, $$
+  select 1 where public.portal_view('acme-portal-anahtari-0123456789abcdef') ->> 'client' = 'Acme' and public.portal_view('acme-portal-anahtari-0123456789abcdef') ->> 'user' = 'Ali Bey'$$);
 select t.esit('portal yalnızca gönderilmiş raporu verir', 1, $$
   select jsonb_array_length(public.portal_view('acme-portal-anahtari-0123456789abcdef') -> 'reports')$$);
 select t.esit('portal yalnızca faturalı alacağı verir', 1, $$
@@ -205,15 +242,30 @@ select t.satir('portalda faturasız kayıt geçmez', 0, $$
 select t.satir('portalda başka müşterinin kaydı geçmez', 0, $$
   select 1 where public.portal_view('acme-portal-anahtari-0123456789abcdef')::text like '%Başka%'
      or public.portal_view('acme-portal-anahtari-0123456789abcdef')::text like '%baska%'$$);
-select t.esit('para kapalı bağlantıda alacak dönmez', 0, $$
+select t.satir('portal şifre özetini vermez', 0, $$select 1 where public.portal_view('acme-portal-anahtari-0123456789abcdef')::text like '%scrypt%'$$);
+select t.esit('para kapalı hesapta alacak dönmez', 0, $$
   select jsonb_array_length(public.portal_view('acme-parasiz-anahtar-0123456789abcdef') -> 'receivables')$$);
+select public.portal_logout('acme-ucuncu-anahtar-0123456789abcdef');
+select t.satir('çıkış oturumu kapatır', 1, $$select 1 where public.portal_view('acme-ucuncu-anahtar-0123456789abcdef') is null$$);
 reset role;
 select t.esit('ziyaret 10 dakikada bir kez yazılır', 2, $$select count(*) from public.portal_visits$$);
-update public.portal_links set revoked_at = now() where label = 'Ali Bey';
-update public.portal_links set expires_at = now() - interval '1 minute' where label is null;
+select t.esit('başarılı giriş tarihi yazılır', 2, $$select count(*) from public.portal_accounts where last_login_at is not null$$);
+-- Hesaba bağlı olmayan eski tür bağlantı artık açılmaz.
+insert into public.portal_links (client_id, token_hash, expires_at)
+values ('00000000-0000-0000-0000-00000000d001', encode(sha256(convert_to('acme-eski-baglanti-0123456789abcdef', 'UTF8')), 'hex'), now() + interval '30 days');
+update public.portal_accounts set is_active = false where username = 'acme.muhasebe';
+update public.portal_accounts set password_hash = 'scrypt$yeni' where username = 'acme.ali';
 set local role service_role;
-select t.satir('kapatılan bağlantı boş döner', 1, $$select 1 where public.portal_view('acme-portal-anahtari-0123456789abcdef') is null$$);
-select t.satir('süresi dolan bağlantı boş döner', 1, $$select 1 where public.portal_view('acme-parasiz-anahtar-0123456789abcdef') is null$$);
+select t.satir('hesaba bağlı olmayan bağlantı boş döner', 1, $$select 1 where public.portal_view('acme-eski-baglanti-0123456789abcdef') is null$$);
+select t.satir('kapatılan hesabın oturumu boş döner', 1, $$select 1 where public.portal_view('acme-parasiz-anahtar-0123456789abcdef') is null$$);
+select t.satir('kapatılan hesap giriş yapamaz', 0, $$select 1 from public.portal_login_lookup('acme.muhasebe')$$);
+select t.satir('şifre değişince eski oturum boş döner', 1, $$select 1 where public.portal_view('acme-portal-anahtari-0123456789abcdef') is null$$);
+select t.satir('yeni şifreyle yeni oturum açılır', 1, $$
+  select 1 where public.portal_login_finish((select account_id from public.portal_login_lookup('acme.ali')), true, encode(sha256(convert_to('acme-yeni-oturum-0123456789abcdef', 'UTF8')), 'hex'))$$);
+reset role;
+update public.portal_links set expires_at = now() - interval '1 minute' where token_hash = encode(sha256(convert_to('acme-yeni-oturum-0123456789abcdef', 'UTF8')), 'hex');
+set local role service_role;
+select t.satir('süresi dolan oturum boş döner', 1, $$select 1 where public.portal_view('acme-yeni-oturum-0123456789abcdef') is null$$);
 reset role;
 
 do $$ begin raise notice 'BÜTÜN TESTLER GEÇTİ'; end $$;

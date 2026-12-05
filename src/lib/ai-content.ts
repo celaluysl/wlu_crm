@@ -1,8 +1,23 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 
+import { createClient } from "@/lib/supabase/server";
+
 // Yapay zekâ ile içerik taslağı. ANTHROPIC_API_KEY tanımlı değilse kapalıdır; her üretim ücretlidir.
-export const CONTENT_MODEL = "claude-opus-5-5";
+// Model, Ayarlar > Yapay zekâ sayfasından seçilir (app_settings: ai_model). Fiyatlar milyon token başınadır (girdi / çıktı).
+export const AI_MODELS = [
+  { value: "claude-fable-5-2", label: "Claude Fable 5.2", note: "En yetenekli, en pahalı. 8 $ / 40 $" },
+  { value: "claude-opus-5-5", label: "Claude Opus 5.5", note: "Önerilen: yüksek kalite. 4 $ / 20 $" },
+  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", note: "Dengeli: iyi kalite, yarı fiyat. 2 $ / 10 $" },
+  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5", note: "En hızlı ve en ucuz; kısa metinler için. 0,10 $ / 0,50 $" },
+];
+export const DEFAULT_AI_MODEL = "claude-opus-5-5";
+
+export async function getContentModel() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("app_settings").select("value").eq("key", "ai_model").maybeSingle();
+  return AI_MODELS.some((m) => m.value === data?.value) ? (data?.value as string) : DEFAULT_AI_MODEL;
+}
 
 export const CONTENT_KINDS = [
   { value: "blog", label: "Blog / rehber yazısı" },
@@ -31,6 +46,7 @@ Okuyucu arama motorundan ya da sosyal medyadan gelen sıradan bir kişidir. Düz
 export type GeneratedContent = { body: string; inputTokens: number; outputTokens: number; model: string };
 
 export async function generateContent(input: {
+  model: string;
   client: string;
   sector: string | null;
   service: string | null;
@@ -54,14 +70,14 @@ export async function generateContent(input: {
 
   const client = new Anthropic();
   try {
-    // Uzun çıktı zaman aşımına düşmesin diye akışla istenir. Model güvenlik gerekçesiyle geri çevirirse
-    // istek sunucuda yedek modele geçer.
+    // Uzun çıktı zaman aşımına düşmesin diye akışla istenir. Opus güvenlik gerekçesiyle geri çevirirse
+    // istek sunucuda yedek modele geçer; öteki modellerde yedek istenmez.
+    const withFallback = input.model === "claude-opus-5-5";
     const message = await client.beta.messages
       .stream({
-        model: CONTENT_MODEL,
+        model: input.model,
         max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
+        ...(withFallback ? { betas: ["server-side-fallback-2026-07-01" as const], fallbacks: "default" as const } : {}),
         output_config: { effort: "medium" },
         system: SYSTEM,
         messages: [{ role: "user", content: brief }],
@@ -81,6 +97,7 @@ export async function generateContent(input: {
       model: message.model,
     };
   } catch (error) {
+    if (error instanceof Anthropic.NotFoundError) return { error: "Seçili yapay zekâ modeli bu anahtarla kullanılamıyor. Ayarlar > Yapay zekâ sayfasından başka bir model seçin." };
     if (error instanceof Anthropic.AuthenticationError) return { error: "Yapay zekâ anahtarı geçersiz (ANTHROPIC_API_KEY)." };
     if (error instanceof Anthropic.RateLimitError) return { error: "Yapay zekâ hizmeti şu an yoğun. Birkaç dakika sonra yeniden deneyin." };
     if (error instanceof Anthropic.APIError) return { error: `Yapay zekâ hizmeti hata verdi (${error.status ?? "bağlantı"}).` };
