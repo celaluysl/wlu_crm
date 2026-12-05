@@ -75,7 +75,7 @@ export async function createDraft(_prev: ActionState, formData: FormData): Promi
   let usage: { model: string; input_tokens: number; output_tokens: number } | null = null;
   if (useAi) {
     if (!can(user, "ai.use")) return { error: NO_PERMISSION };
-    if (!aiEnabled()) return { error: "Yapay zekâ anahtarı tanımlı değil (ANTHROPIC_API_KEY)." };
+    if (!(await aiEnabled())) return { error: "Yapay zekâ anahtarı girilmemiş. Ayarlar > Bağlantılar sayfasından girin." };
     if ((instructions?.length ?? 0) > 20000) return { error: "Notlar çok uzun (en çok 20.000 karakter)." };
     const [{ data: client }, { data: service }] = await Promise.all([
       supabase.from("clients").select("name, sector").eq("id", clientId).maybeSingle(),

@@ -1,9 +1,11 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 
+import { getIntegrationSecret } from "@/lib/integrations";
 import { createClient } from "@/lib/supabase/server";
 
-// Yapay zekâ ile içerik taslağı. ANTHROPIC_API_KEY tanımlı değilse kapalıdır; her üretim ücretlidir.
+// Yapay zekâ ile içerik taslağı. Anahtar Ayarlar > Bağlantılar sayfasından girilir; girilmemişse kapalıdır.
+// Her üretim ücretlidir.
 // Model, Ayarlar > Yapay zekâ sayfasından seçilir (app_settings: ai_model). Fiyatlar milyon token başınadır (girdi / çıktı).
 export const AI_MODELS = [
   { value: "claude-fable-5-2", label: "Claude Fable 5.2", note: "En yetenekli, en pahalı. 8 $ / 40 $" },
@@ -28,8 +30,8 @@ export const CONTENT_KINDS = [
   { value: "other", label: "Diğer" },
 ];
 
-export function aiEnabled() {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+export async function aiEnabled() {
+  return Boolean(await getIntegrationSecret("anthropic_api_key"));
 }
 
 const SYSTEM = `Bir dijital ajansın içerik yazarısın. Ajansın müşterileri için Türkçe, yayına aday içerik taslakları yazıyorsun; taslağı ajanstaki bir editör okuyup düzeltecek.
@@ -68,7 +70,9 @@ export async function generateContent(input: {
     .filter(Boolean)
     .join("\n");
 
-  const client = new Anthropic();
+  const apiKey = await getIntegrationSecret("anthropic_api_key");
+  if (!apiKey) return { error: "Yapay zekâ anahtarı girilmemiş. Ayarlar > Bağlantılar sayfasından girin." };
+  const client = new Anthropic({ apiKey });
   try {
     // Uzun çıktı zaman aşımına düşmesin diye akışla istenir. Opus güvenlik gerekçesiyle geri çevirirse
     // istek sunucuda yedek modele geçer; öteki modellerde yedek istenmez.
@@ -98,7 +102,7 @@ export async function generateContent(input: {
     };
   } catch (error) {
     if (error instanceof Anthropic.NotFoundError) return { error: "Seçili yapay zekâ modeli bu anahtarla kullanılamıyor. Ayarlar > Yapay zekâ sayfasından başka bir model seçin." };
-    if (error instanceof Anthropic.AuthenticationError) return { error: "Yapay zekâ anahtarı geçersiz (ANTHROPIC_API_KEY)." };
+    if (error instanceof Anthropic.AuthenticationError) return { error: "Yapay zekâ anahtarı geçersiz. Ayarlar > Bağlantılar sayfasından yenileyin." };
     if (error instanceof Anthropic.RateLimitError) return { error: "Yapay zekâ hizmeti şu an yoğun. Birkaç dakika sonra yeniden deneyin." };
     if (error instanceof Anthropic.APIError) return { error: `Yapay zekâ hizmeti hata verdi (${error.status ?? "bağlantı"}).` };
     throw error;

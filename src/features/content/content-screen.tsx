@@ -40,7 +40,7 @@ export async function ContentScreen({ clientId: id, serviceId }: { clientId: str
   if (draftRows.error) throw new Error(draftRows.error.message);
   const drafts = draftRows.data;
   const canAi = can(user, "ai.use");
-  const ready = aiEnabled();
+  const ready = await aiEnabled();
   const kindLabel = (kind: string) => CONTENT_KINDS.find((k) => k.value === kind)?.label ?? kind;
   const serviceOptions = services.map((s) => ({ value: s.id, label: s.name }));
   const fields = (prefix: string) => (

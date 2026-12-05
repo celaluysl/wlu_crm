@@ -19,15 +19,15 @@ export default async function AiSettingsPage() {
       </>
     );
   }
-  const current = await getContentModel();
+  const [current, ready] = await Promise.all([getContentModel(), aiEnabled()]);
 
   return (
     <>
       <PageHeader title="Ayarlar" description="İçerik taslağı üretirken kullanılan yapay zekâ modeli." />
       <SettingsNav />
-      {!aiEnabled() ? (
+      {!ready ? (
         <p className="mb-4 max-w-2xl rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Sunucuda ANTHROPIC_API_KEY tanımlı değil; model seçilebilir ama taslak üretilemez.
+          Anthropic anahtarı girilmemiş; model seçilebilir ama taslak üretilemez. Anahtarı Bağlantılar sekmesinden girin.
         </p>
       ) : null}
       <section className="max-w-2xl rounded-lg border border-slate-200 p-4">

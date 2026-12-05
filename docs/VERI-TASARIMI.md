@@ -400,3 +400,13 @@ Kullanıcı üç düzeltme istedi: hizmet sayfaları işe yarar olsun ("SEO hizm
    - Bilinen sınır: deneme sınırı hesap başınadır, IP başına sınır yoktur; biri başkasının kullanıcı adını bilerek hesabı 15 dakikalığına kilitleyebilir.
 4. **Yapay zekâ modeli.** Ayarlar > Yapay zekâ sayfasından seçilir (`app_settings.ai_model`; `settings.manage` izni). Seçenekler Claude Fable 5.2, Opus 5.5 (başlangıç), Sonnet 5.5, Haiku 5.5. Başka sağlayıcı eklenmedi. Her taslakta üretildiği model yazar.
 
+## 20. Bağlantı anahtarları ayar ekranı (5 Aralık 2026)
+
+Kullanıcı isteği: API anahtarları sunucu dosyasına değil, Ayarlar'daki bir ekrana girilsin.
+
+1. **Ekran.** Ayarlar > Bağlantılar (`settings.manage` izni). Anthropic anahtarı, Resend anahtarı ve bildirim e-postalarının gönderen adresi buradan girilir. Anahtar kaydedildikten sonra gösterilmez; yalnızca son dört karakteri, kimin ne zaman değiştirdiği görünür. Değiştirilebilir ve kaldırılabilir.
+2. **Saklama.** `integration_secrets` tablosu; hangi anahtarların olduğu sabittir (satırlar migration ile gelir, ekrandan satır eklenmez, silinmez). Anahtar uygulamada AES-256-GCM ile şifrelenir (şifre kasasıyla aynı `CREDENTIALS_KEY`; şifreli metin anahtarın adına bağlıdır). Şifreli metin sütununu hiçbir kullanıcı okuyamaz; yalnızca sunucu `integration_secret_cipher` işleviyle okur. İşlem kaydına anahtar da şifreli hâli de yazılmaz. Gönderen adresi gizli olmadığı için `app_settings.mail_from` içindedir.
+3. **Öncelik.** Panelde girilen değer geçerlidir; girilmemişse sunucudaki ortam değişkenine (`ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `MAIL_FROM`) bakılır.
+4. **Deneme.** Anthropic için ücretsiz bir model listesi isteği; Resend için deneyen kişinin kendi adresine bir e-posta.
+5. **Denetim.** Yanlış alana yapıştırmayı önlemek için önek denetlenir (`sk-ant-`, `re_`).
+6. **Bağımlılık ve sınır.** Ekran `CREDENTIALS_KEY` ve `SUPABASE_SECRET_KEY` olmadan anahtar saklayamaz. `CREDENTIALS_KEY` değişirse kayıtlı anahtarlar açılamaz ve yeniden girilmeleri gerekir. Supabase ve `CREDENTIALS_KEY` anahtarları bu ekrana taşınamaz; sunucu ayarında kalır.

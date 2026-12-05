@@ -1385,6 +1385,55 @@ export type Database = {
           },
         ]
       }
+      integration_secrets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          hint: string | null
+          id: string
+          key: string
+          secret_cipher: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          hint?: string | null
+          id?: string
+          key: string
+          secret_cipher?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          hint?: string | null
+          id?: string
+          key?: string
+          secret_cipher?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_secrets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_secrets_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_receivables: {
         Row: {
           created_at: string
@@ -5253,6 +5302,7 @@ export type Database = {
       generate_receivables: { Args: { p_month: string }; Returns: Json }
       generate_recurring_tasks: { Args: { p_month: string }; Returns: Json }
       generate_vendor_accruals: { Args: { p_month: string }; Returns: Json }
+      integration_secret_cipher: { Args: { p_key: string }; Returns: string }
       notify_mentions: {
         Args: { p_comment_id: string; p_profile_ids: string[] }
         Returns: number

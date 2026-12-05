@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
+import Anthropic from "@anthropic-ai/sdk";
 import { AI_MODELS } from "@/lib/ai-content";
-import { requireUser } from "@/lib/auth/current-user";
+import { can, requireUser } from "@/lib/auth/current-user";
+import { encryptIntegrationSecret, getIntegrationSecret, INTEGRATIONS, integrationsReady, isIntegrationKey } from "@/lib/integrations";
+import { sendMail } from "@/lib/mail";
 import { createClient } from "@/lib/supabase/server";
 import { BILLING_PERIODS, isListKey, STAGE_OUTCOMES } from "./lists";
 
@@ -137,4 +140,72 @@ export async function updateAiModel(_prev: ActionState, formData: FormData): Pro
   if (data.length === 0) return { error: NO_PERMISSION };
   revalidatePath("/ayarlar/yapay-zeka");
   return { success: "Kaydedildi." };
+}
+
+// Dış hizmet anahtarını kaydeder ya da kaldırır. Anahtar şifrelenip yazılır; ekranda yalnızca son dört karakteri kalır.
+export async function updateIntegrationSecret(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  if (!can(user, "settings.manage")) return { error: NO_PERMISSION };
+  const key = text(formData, "key");
+  if (!isIntegrationKey(key)) return { error: "Geçersiz istek." };
+  const integration = INTEGRATIONS.find((i) => i.key === key)!;
+
+  let values: { secret_cipher: string | null; hint: string | null };
+  if (formData.get("intent") === "clear") {
+    values = { secret_cipher: null, hint: null };
+  } else {
+    if (!integrationsReady()) return { error: "Sunucuda CREDENTIALS_KEY ve SUPABASE_SECRET_KEY tanımlı olmadan anahtar saklanamaz." };
+    const secret = text(formData, "secret");
+    if (!secret) return { error: "Anahtarı yapıştırın." };
+    if (secret.length > 500 || /\s/.test(secret)) return { error: "Anahtar geçersiz görünüyor (boşluk içeriyor ya da çok uzun)." };
+    if (!secret.startsWith(integration.prefix)) return { error: `Bu alana ${integration.prefix} ile başlayan anahtar girilir. Yanlış anahtarı yapıştırmış olabilirsiniz.` };
+    values = { secret_cipher: encryptIntegrationSecret(key, secret), hint: secret.slice(-4) };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("integration_secrets").update(values).eq("key", key).select("id");
+  if (error) return { error: describe(error, "Anahtar kaydedilemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  revalidatePath("/ayarlar", "layout");
+  return { success: values.secret_cipher ? "Kaydedildi." : "Kaldırıldı." };
+}
+
+// Bildirim e-postalarının gönderen adresi.
+export async function updateMailFrom(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const from = text(formData, "mail_from");
+  if (from && (from.length > 200 || !/^(?:[^<>@]+<[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+)$/.test(from))) {
+    return { error: "Adres 'bildirim@alanadi.com' ya da 'Welistup CRM <bildirim@alanadi.com>' biçiminde olmalı." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("app_settings").update({ value: from }).eq("key", "mail_from").select("id");
+  if (error) return { error: describe(error, "Ayar kaydedilemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  revalidatePath("/ayarlar/baglantilar");
+  return { success: "Kaydedildi." };
+}
+
+// Kayıtlı anahtarı dener. Anthropic: ücretsiz bir model listesi isteği. Resend: deneyen kişinin kendi adresine bir e-posta.
+export async function testIntegration(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  if (!can(user, "settings.manage")) return { error: NO_PERMISSION };
+  const key = text(formData, "key");
+  if (!isIntegrationKey(key)) return { error: "Geçersiz istek." };
+  if (key === "anthropic_api_key") {
+    const apiKey = await getIntegrationSecret(key);
+    if (!apiKey) return { error: "Önce anahtarı kaydedin." };
+    try {
+      await new Anthropic({ apiKey }).models.list({ limit: 1 });
+      return { success: "Anahtar çalışıyor." };
+    } catch (error) {
+      if (error instanceof Anthropic.AuthenticationError) return { error: "Anthropic bu anahtarı kabul etmedi." };
+      if (error instanceof Anthropic.APIError) return { error: `Anthropic hata verdi (${error.status ?? "bağlantı"}).` };
+      throw error;
+    }
+  }
+  const result = await sendMail(user.email, "Welistup CRM deneme e-postası", "Bu e-posta Ayarlar > Bağlantılar sayfasındaki denemeyle gönderildi.");
+  if (result.ok) return { success: `Deneme e-postası ${user.email} adresine gönderildi.` };
+  if (result.status === null) return { error: "Gönderilemedi: anahtar ya da gönderen adresi eksik, ya da Resend'e ulaşılamadı." };
+  if (result.status === 401) return { error: "Resend bu anahtarı kabul etmedi." };
+  if (result.status === 403) return { error: "Resend gönderen adresini kabul etmedi; alan adı Resend'de doğrulanmış olmalı." };
+  return { error: `Resend hata verdi (${result.status}).` };
 }
