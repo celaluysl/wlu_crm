@@ -94,6 +94,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           [client.legal_name, client.level ? `${client.level} seviye` : null, client.sector].filter(Boolean).join(" · ") || undefined
         }
       />
+      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+        <Link href={`/musteriler/${id}/denetim`} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+          Site denetimi →
+        </Link>
+        <Link href={`/musteriler/${id}/icerik`} className="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">
+          İçerik taslakları →
+        </Link>
+      </div>
       <div className="mb-6 rounded-lg border border-slate-200 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-medium text-slate-900">Kart doluluğu %{completeness.percent}</span>
