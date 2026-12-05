@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
+import { isModelId, listAiModels, testAiKey } from "@/lib/ai-content";
 import { can, requireUser } from "@/lib/auth/current-user";
 import { encryptIntegrationSecret, INTEGRATIONS, integrationsReady, isIntegrationKey } from "@/lib/integrations";
 import { sendMail } from "@/lib/mail";
@@ -169,10 +170,32 @@ export async function updateMailFrom(_prev: ActionState, formData: FormData): Pr
   return { success: "Kaydedildi." };
 }
 
-// Kayıtlı Resend anahtarını ve gönderen adresini dener: deneyen kişinin kendi adresine bir e-posta yollar.
-export async function testMail(): Promise<ActionState> {
+// İçerik taslağında kullanılacak yapay zekâ modelini seçer (OpenRouter model adı).
+export async function updateAiModel(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
+  const model = text(formData, "model");
+  if (!isModelId(model)) return { error: "Geçersiz model adı." };
+  // Liste alınabiliyorsa adın gerçekten var olduğu denetlenir; alınamıyorsa ad olduğu gibi kaydedilir.
+  const models = await listAiModels();
+  if (models && !models.some((m) => m.id === model)) return { error: "Bu model OpenRouter listesinde yok." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("app_settings").update({ value: model }).eq("key", "ai_model").select("id");
+  if (error) return { error: describe(error, "Ayar kaydedilemedi.") };
+  if (data.length === 0) return { error: NO_PERMISSION };
+  revalidatePath("/ayarlar/yapay-zeka");
+  return { success: "Kaydedildi." };
+}
+
+// Kayıtlı anahtarı dener. OpenRouter: ücretsiz bir anahtar bilgisi isteği. Resend: deneyen kişinin kendi adresine bir e-posta.
+export async function testIntegration(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   if (!can(user, "settings.manage")) return { error: NO_PERMISSION };
+  const key = text(formData, "key");
+  if (!isIntegrationKey(key)) return { error: "Geçersiz istek." };
+  if (key === "openrouter_api_key") {
+    const result = await testAiKey();
+    return result.ok ? { success: "Anahtar çalışıyor." } : { error: result.error };
+  }
   const result = await sendMail(user.email, "Welistup CRM deneme e-postası", "Bu e-posta Ayarlar > Bağlantılar sayfasındaki denemeyle gönderildi.");
   if (result.ok) return { success: `Deneme e-postası ${user.email} adresine gönderildi.` };
   if (result.status === null) return { error: "Gönderilemedi: anahtar ya da gönderen adresi eksik, ya da Resend'e ulaşılamadı." };

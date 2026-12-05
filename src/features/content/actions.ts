@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionState } from "@/components/ui/action-form";
-import { requireUser } from "@/lib/auth/current-user";
+import { aiEnabled, generateContent, getContentModel } from "@/lib/ai-content";
+import { can, requireUser } from "@/lib/auth/current-user";
 import { CONTENT_KINDS } from "@/lib/content-kinds";
 import { describeDbError, NO_PERMISSION, text, textOrNull, uuidOrNull } from "@/lib/forms";
 import { AuditError, auditSite, normalizeAuditUrl } from "@/lib/site-audit";
@@ -56,30 +57,64 @@ export async function archiveSiteAudit(_prev: ActionState, formData: FormData): 
 
 // --- İçerik taslağı ----------------------------------------------------------
 
-// Taslak ekler.
+// Taslak ekler. "ai" işaretliyse metni yapay zekâ yazar; değilse yazılan metin kaydedilir.
 export async function createDraft(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireUser();
+  const user = await requireUser();
   const clientId = uuidOrNull(formData, "client_id");
   const topic = text(formData, "topic");
   const kindText = text(formData, "kind");
   const kind = CONTENT_KINDS.some((k) => k.value === kindText) ? kindText : "blog";
-  const body = text(formData, "body");
+  const useAi = formData.get("mode") === "ai";
   if (!clientId) return { error: "Geçersiz istek." };
   if (!topic) return { error: "Konu gerekli." };
-  if (!body) return { error: "Taslak metnini yazın." };
-
+  const serviceId = uuidOrNull(formData, "client_service_id");
+  const keyword = textOrNull(formData, "keyword");
+  const instructions = textOrNull(formData, "instructions");
   const supabase = await createClient();
+
+  let body = text(formData, "body");
+  let usage: { model: string; input_tokens: number; output_tokens: number } | null = null;
+  if (useAi) {
+    if (!can(user, "ai.use")) return { error: NO_PERMISSION };
+    if (!(await aiEnabled())) return { error: "Yapay zekâ anahtarı girilmemiş. Ayarlar > Bağlantılar sayfasından girin." };
+    if ((instructions?.length ?? 0) > 20000) return { error: "Notlar çok uzun (en çok 20.000 karakter)." };
+    const [{ data: client }, { data: service }] = await Promise.all([
+      supabase.from("clients").select("name, sector").eq("id", clientId).maybeSingle(),
+      serviceId
+        ? supabase.from("client_services").select("name, services(name)").eq("id", serviceId).eq("client_id", clientId).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    if (!client) return { error: NO_PERMISSION };
+    const generated = await generateContent({
+      model: await getContentModel(),
+      client: client.name,
+      sector: client.sector,
+      service: service?.services?.name ?? null,
+      kind,
+      topic,
+      keyword,
+      instructions,
+    });
+    if ("error" in generated) return { error: generated.error };
+    body = generated.body;
+    usage = { model: generated.model, input_tokens: generated.inputTokens, output_tokens: generated.outputTokens };
+  } else if (!body) {
+    return { error: "Taslak metnini yazın." };
+  }
+
   const { error } = await supabase.from("content_drafts").insert({
     client_id: clientId,
-    client_service_id: uuidOrNull(formData, "client_service_id"),
+    client_service_id: serviceId,
     kind,
     topic,
-    keyword: textOrNull(formData, "keyword"),
+    keyword,
+    instructions,
     body,
+    ...(usage ?? {}),
   });
   if (error) return { error: describeDbError(error, "Taslak kaydedilemedi.") };
   revalidatePath(`/musteriler/${clientId}`, "layout");
-  return { success: "Taslak kaydedildi." };
+  return { success: useAi ? "Taslak üretildi." : "Taslak kaydedildi." };
 }
 
 export async function updateDraft(_prev: ActionState, formData: FormData): Promise<ActionState> {

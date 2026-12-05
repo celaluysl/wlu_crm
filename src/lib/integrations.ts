@@ -4,9 +4,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret, encryptSecret, vaultEnabled } from "@/lib/vault";
 
-// Dış hizmet anahtarları (şimdilik yalnızca e-posta). Ayarlar > Bağlantılar sayfasından girilir ve veritabanında şifreli durur
+// Dış hizmet anahtarları (yapay zekâ, e-posta). Ayarlar > Bağlantılar sayfasından girilir ve veritabanında şifreli durur
 // (şifreleme anahtarı CREDENTIALS_KEY). Panelde girilmemişse sunucudaki ortam değişkenine bakılır.
 export const INTEGRATIONS = [
+  {
+    key: "openrouter_api_key",
+    env: "OPENROUTER_API_KEY",
+    label: "OpenRouter anahtarı",
+    prefix: "sk-or-",
+    note: "Yapay zekâ ile içerik taslağı için. openrouter.ai > Keys. Kullanım ücretlidir; hesapta bakiye olmalı.",
+  },
   {
     key: "resend_api_key",
     env: "RESEND_API_KEY",

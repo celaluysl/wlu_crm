@@ -418,3 +418,14 @@ Kullanıcı kararı: Anthropic kullanılmayacak. Bu, 18. bölümdeki yapay zekâ
 1. **Kaldırılanlar.** Yapay zekâ ile taslak üretimi, Ayarlar > Yapay zekâ sayfası, Bağlantılar'daki Anthropic anahtarı ve denemesi, `@anthropic-ai/sdk` bağımlılığı, `ANTHROPIC_API_KEY` değişkeni.
 2. **Kalanlar.** İçerik taslakları ekranı durur; taslak elle eklenir ve düzenlenir. Bağlantılar sayfasında Resend anahtarı ve gönderen adresi kalır.
 3. **Veritabanında kullanılmadan duranlar** (hiçbir şey silinmediği için): `app_settings.ai_model`, `integration_secrets` tablosundaki `anthropic_api_key` satırı (boş), `ai.use` izni, `content_drafts` tablosundaki `model`, `input_tokens`, `output_tokens`, `instructions` sütunları. `ai.use` izni roller ekranında görünmeye devam eder ama hiçbir şeyi açmaz.
+
+## 22. Yapay zekâ ile üretim OpenRouter üzerinden geri geldi (5 Aralık 2026)
+
+Kullanıcı kararı: yapay zekâ ile içerik üretimi olacak; Claude API'si doğrudan kullanılmayacak, işlemler yalnızca OpenRouter üzerinden yapılacak. 21. bölümdeki "üretim kaldırıldı" kararının yerini alır; Anthropic SDK'sı ve Anthropic anahtarı kaldırılmış olarak kalır.
+
+1. **Sağlayıcı.** OpenRouter'ın sohbet uç noktası (`/api/v1/chat/completions`) doğrudan `fetch` ile çağrılır; ek kitaplık yoktur. İstek başına en çok 16.000 çıktı tokeni, 270 saniye bekleme.
+2. **Anahtar.** Ayarlar > Bağlantılar'da "OpenRouter anahtarı" (`integration_secrets.openrouter_api_key`, şifreli; önek `sk-or-`). "Anahtarı dene" düğmesi ücretsiz anahtar bilgisi isteği atar. Panelde yoksa `OPENROUTER_API_KEY` ortam değişkenine bakılır.
+3. **Model.** Ayarlar > Yapay zekâ sayfası OpenRouter'ın o anki model listesini çeker (metin üreten modeller, fiyatlarıyla) ve seçileni `app_settings.ai_model` içine model adı olarak yazar. Liste alınamazsa ad elle yazılır. Başlangıç değeri `anthropic/claude-sonnet-5.5`; kullanıcı istediği sağlayıcının modelini seçebilir.
+4. **Hatalar.** Geçersiz anahtar (401), yetersiz bakiye (402), bulunamayan model (400/404), yoğunluk (429) ve zaman aşımı ayrı ayrı, anlaşılır mesajla gösterilir.
+5. **Değişmeyenler.** `ai.use` izni, taslağa model adı ve token sayılarının yazılması, yazım talimatı (verilmeyen müşteri bilgisi uydurulmaz, [BİLGİ GEREKİYOR] konur).
+6. **Veritabanında kullanılmadan duran:** `integration_secrets` tablosundaki `anthropic_api_key` satırı.
