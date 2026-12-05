@@ -3,16 +3,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";
-import { SelectField } from "@/components/ui/select-field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { updateAiModel } from "@/features/settings/actions";
+import { ModelPicker } from "@/features/settings/model-picker";
 import { NoPermission, SettingsNav } from "@/features/settings/settings-nav";
 import { aiEnabled, getContentModel, listAiModels } from "@/lib/ai-content";
 import { can, requireUser } from "@/lib/auth/current-user";
 
 export const metadata: Metadata = { title: "Yapay zekâ" };
-
-const price = (value: number) => value.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
 
 export default async function AiSettingsPage() {
   const user = await requireUser();
@@ -26,11 +24,6 @@ export default async function AiSettingsPage() {
   }
   const [current, ready, models] = await Promise.all([getContentModel(), aiEnabled(), listAiModels()]);
   const currentModel = models?.find((m) => m.id === current);
-  const options = (models ?? []).map((m) => ({
-    value: m.id,
-    label: `${m.id} · ${price(m.inputPrice)} $ / ${price(m.outputPrice)} $`,
-  }));
-  if (models && !currentModel) options.unshift({ value: current, label: `${current} · artık listede yok` });
 
   return (
     <>
@@ -48,14 +41,12 @@ export default async function AiSettingsPage() {
       <section className="max-w-2xl rounded-lg border border-slate-200 p-4">
         <h2 className="mb-1 text-sm font-semibold text-slate-900">Model</h2>
         <p className="mb-3 text-xs text-slate-500">
-          Şu an seçili: <span className="font-medium text-slate-700">{currentModel?.name ?? current}</span>
-          {currentModel ? ` (milyon token başına ${price(currentModel.inputPrice)} $ girdi, ${price(currentModel.outputPrice)} $ çıktı)` : ""}. Bir
-          blog yazısı kabaca birkaç bin token tutar. Seçim bir sonraki üretimden itibaren geçerlidir; her taslakta hangi modelle üretildiği
-          yazar.
+          Şu an seçili: <span className="font-medium text-slate-700">{currentModel?.name ?? current}</span>. Seçim bir sonraki üretimden
+          itibaren geçerlidir; her taslakta hangi modelle üretildiği yazar.
         </p>
         <ActionForm action={updateAiModel} className="flex flex-col gap-3">
           {models ? (
-            <SelectField id="model" label={`Model (${models.length} seçenek; fiyat: girdi / çıktı, milyon token)`} options={options} defaultValue={current} />
+            <ModelPicker models={models} current={current} />
           ) : (
             <Field
               id="model"
